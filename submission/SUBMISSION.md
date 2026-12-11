@@ -6,7 +6,7 @@
 - **One-line description:** Ask about your coding agents (who is waiting on you, where this week's quota went, what is about to hit a limit) and get the clickable screen that answers it, built live with OpenUI.
 - **Track:** Application
 - **Repo:** https://github.com/GGGODLIN/agent-oncall-desk
-- **Demo video:** _YouTube link added after upload_
+- **Demo video:** https://youtu.be/B_oc5JF0tUs
 - **Post:** _X post link added after posting_
 
 ## What it is
@@ -46,4 +46,4 @@ All code was written during the contest window (first commit 2026-12-11). Data s
 
 > Agent On-Call Desk for #BurnTheChat: ask "who's waiting on me?" and @openuidev streams the screen that answers it. Clicks and filters run Query/Mutation tools, never another model call.
 > https://github.com/GGGODLIN/agent-oncall-desk
-> <YouTube link>
+> https://youtu.be/B_oc5JF0tUs
