@@ -7,7 +7,8 @@
 - **Track:** Application
 - **Repo:** https://github.com/GGGODLIN/agent-oncall-desk
 - **Demo video:** https://youtu.be/B_oc5JF0tUs
-- **Post:** _X post link added after posting_
+- **Post:** https://x.com/GGGODLIN/status/2131303461287498225 (posted with the site's prefilled text and project link)
+- **Submitted:** 2026-12-11 on burnthechat.com as Philip Lin; status "on the leaderboard, not verified yet" (posts are checked by hand)
 
 ## What it is
 
