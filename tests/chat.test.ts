@@ -65,6 +65,23 @@ test('config returns live model metadata with no credentials or upstream URL', a
   expect(JSON.parse(body)).toEqual({ live: true, model })
 })
 
+test('config shows the display label instead of the model id, while chat still calls the real id', async () => {
+  let sentModel: unknown
+  const app = createApp({ baseUrl, apiKey, model: 'gateway/route-alias-1', modelLabel: 'vendor-model', fetchUpstream: async (_url, init) => {
+    sentModel = JSON.parse(String(init?.body)).model
+    return sseUpstream('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n')()
+  } })
+  const config = await (await app.request('/api/config')).json()
+  expect(config).toEqual({ live: true, model: 'vendor-model' })
+  await (await postChat(app)).text()
+  expect(sentModel).toBe('gateway/route-alias-1')
+})
+
+test('a blank display label falls back to the model id', async () => {
+  const config = await (await createApp({ baseUrl, apiKey, model, modelLabel: '  ' }).request('/api/config')).json()
+  expect(config).toEqual({ live: true, model })
+})
+
 const echoedError = JSON.stringify({ error: { message: apiKey } })
 const errorCases: { name: string; status: number; fetchUpstream: typeof fetch }[] = [
   { name: 'upstream 5xx', status: 502, fetchUpstream: async () => new Response(echoedError, { status: 503 }) },

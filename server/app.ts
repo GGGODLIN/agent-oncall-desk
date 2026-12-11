@@ -25,6 +25,7 @@ type AppOptions = {
   baseUrl?: string
   apiKey?: string
   model?: string
+  modelLabel?: string
   timeoutMs?: number
 }
 
@@ -73,12 +74,16 @@ export function createApp({
   baseUrl = process.env.OPENAI_BASE_URL,
   apiKey = process.env.OPENAI_API_KEY ?? '',
   model = process.env.OPENUI_MODEL,
+  modelLabel = process.env.OPENUI_MODEL_LABEL,
   timeoutMs = REQUEST_TIMEOUT_MS,
 }: AppOptions = {}) {
   const app = new Hono()
   const live = Boolean(baseUrl && model && (!apiKey || !model.includes(apiKey)))
 
-  app.get('/api/config', (c) => c.json({ live, model: live ? model : null }))
+  // The badge may show a public name when the configured id is a private gateway route.
+  const shownModel = modelLabel?.trim() ? modelLabel.trim() : model
+
+  app.get('/api/config', (c) => c.json({ live, model: live ? shownModel : null }))
 
   app.post('/api/chat', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'Request too large.' }, 413) }), async (c) => {
     if (!isLocalOrigin(c.req.header('origin'))) return c.json({ error: 'Forbidden origin.' }, 403)

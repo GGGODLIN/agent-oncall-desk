@@ -38,17 +38,18 @@ Open the URL Vite prints. With no model configured the app starts in replay mode
 
 ### Live mode
 
-Any OpenAI-compatible chat completions endpoint works. Set the three variables listed in `.env.example` in your shell and run the small server next to Vite:
+Any OpenAI-compatible chat completions endpoint works. Set the variables listed in `.env.example` in your shell and run the small server next to Vite:
 
 ```sh
 export OPENAI_BASE_URL=https://api.openai.com/v1   # or any compatible endpoint
 export OPENAI_API_KEY=sk-...                        # stays on the server, never sent to the browser
 export OPENUI_MODEL=your-model-id                   # any chat model that streams
+export OPENUI_MODEL_LABEL=...                       # optional: name shown in the LIVE badge
 npm run server   # http://127.0.0.1:8790, proxied by Vite under /api
 npm run dev
 ```
 
-The server streams the completion back as server-sent events, caps each answer at 2,000 output tokens, and ends with an explicit error if the model has not finished 30 seconds after the request was accepted (or finishes without any text). It only accepts JSON requests up to 64 KB from pages on this machine (`Origin` must be localhost), so another website cannot spend your key through it. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway; it answers in about a second.
+The server streams the completion back as server-sent events, caps each answer at 2,000 output tokens, and ends with an explicit error if the model has not finished 30 seconds after the request was accepted (or finishes without any text). It only accepts JSON requests up to 64 KB from pages on this machine (`Origin` must be localhost), so another website cannot spend your key through it. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway (the badge shows that name through `OPENUI_MODEL_LABEL`); it answers in about a second.
 
 To re-record the replay answers with your model: `OPENAI_BASE_URL=... OPENUI_MODEL=... npx tsx scripts/record-replays.mts`.
 
