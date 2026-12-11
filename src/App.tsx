@@ -175,7 +175,7 @@ export default function App({ replayDelayMs = 30 }: { replayDelayMs?: number }) 
             <DeskAnswer key={answer.id} response={answer.text} tools={tools} isStreaming={answer.streaming} />
           </>
         ) : !failure && !notice ? (
-          <p className="placeholder">Pick a question above. The model picks the screen; the numbers come from your agents.</p>
+          <p className="placeholder">Pick a question above. The model picks the screen and asks the tools for the data.</p>
         ) : null}
       </main>
     </div>

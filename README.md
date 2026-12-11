@@ -20,7 +20,7 @@ Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, A
 ## How OpenUI is used
 
 1. **A purpose-built component library** ([src/desk/library.tsx](src/desk/library.tsx)): `Desk`, `Row`, `StatTile`, `SessionList`, `SessionDetail`, `UsageBars`, `ChipGroup`, `QuotaMeters`, `Callout`, `ActionButton`, defined with `defineComponent` and Zod. `library.prompt()` turns them, plus the tool specs and two example programs, into the system prompt ([src/desk/prompt.ts](src/desk/prompt.ts)).
-2. **The model writes the wiring, not the data.** It answers in OpenUI Lang with `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})` and `$variables`. The OpenUI runtime calls the tools through the Renderer's `toolProvider` ([src/desk/tools.ts](src/desk/tools.ts)); clicks, chips and mutations run without another model call. Snooze and mark handled only run from a button click, so a model that writes them as a `Query` gets an error instead of changing a session.
+2. **The model is asked to write the wiring, not the data.** It answers in OpenUI Lang with `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})` and `$variables`. The OpenUI runtime calls the tools through the Renderer's `toolProvider` ([src/desk/tools.ts](src/desk/tools.ts)); clicks, chips and mutations run without another model call. Snooze and mark handled only run from a button click, so a model that writes them as a `Query` gets an error instead of changing a session.
 3. **Streaming render.** The answer is drawn while it streams; buttons stay disabled until it finishes.
 4. **Honest labels.** The top-right badges say where the screen came from: `LIVE · <model>` once text from a live model has arrived (before that it reads `CONNECTED · <model>`), `DETERMINISTIC_REPLAY` when a recorded answer is replayed, and `SEEDED_FIXTURE (synthetic)` because every session, quota and token count here is made up.
 5. **Failures stay contained.** A line the library cannot draw is skipped with a small notice; a failing query shows "Couldn't load <tool>" with **Try again** while the rest of the screen stays usable; a failing button action (Snooze, Mark handled) shows a short notice; if the model does not answer, a banner offers a one-click switch to replay.
@@ -65,7 +65,7 @@ The data store is checked with property-based tests (usage totals add up for any
 ## Known limitations
 
 - The check for typed numbers is a simple text check on `StatTile` values ([src/desk/guard.ts](src/desk/guard.ts)). It catches a value written as a number, as quoted digits, as quoted pieces joined with `+`, or as a name assigned a single literal, and shows "—" with a notice. A number the model builds some other way (for example by joining strings into a variable first) is not caught, and digits inside callout or label text are not checked.
-- Model wording can disagree with the data around it (for example a tile saying "no window over 80%" next to a 92% window); the meters and numbers themselves come from the tools.
+- Model wording can disagree with the data around it (for example a tile saying "no window over 80%" next to a 92% window).
 - The SSE reader expects LF or CRLF line endings, which OpenAI-compatible servers use; bare CR is not supported.
 
 ## Provenance

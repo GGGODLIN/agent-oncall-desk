@@ -41,7 +41,7 @@ export function DeskAnswer({ response, isStreaming, tools }: { response: string;
       ) : null}
       {!isStreaming && guarded.hidden.length > 0 ? (
         <p className="draw-notice" role="status">
-          A number the model typed in was hidden ({guarded.hidden.length} {guarded.hidden.length === 1 ? 'tile' : 'tiles'}); numbers on this desk come from the tools.
+          A number the model typed in was hidden ({guarded.hidden.length} {guarded.hidden.length === 1 ? 'tile' : 'tiles'}); numbers on this desk should come from the tools.
         </p>
       ) : null}
       {!isStreaming && drawingIssues.length > 0 ? (
