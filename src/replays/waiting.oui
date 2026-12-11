@@ -1,0 +1,12 @@
+root = Desk("Sessions waiting on you", [stats, list, detail])
+$selected = ""
+waiting = Query("list_sessions", {status: "waiting"}, [])
+current = Query("get_session", {id: $selected}, {})
+stats = Row([waitCount])
+waitCount = StatTile("Waiting", @Count(waiting), "sessions need a reply", "warn")
+list = SessionList("Needs you", waiting, $selected, "Nobody is waiting on you.")
+snooze = Mutation("snooze_session", {id: $selected, minutes: 30})
+handled = Mutation("mark_handled", {id: $selected})
+detail = SessionDetail(current, [snoozeBtn, handledBtn])
+snoozeBtn = ActionButton("Snooze 30m", Action([@Run(snooze), @Run(waiting), @Set($selected, "")]), "secondary")
+handledBtn = ActionButton("Mark handled", Action([@Run(handled), @Run(waiting), @Set($selected, "")]))

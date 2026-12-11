@@ -1,0 +1,93 @@
+import { render, screen, within } from '@testing-library/react'
+import { Renderer, createStreamingParser, createParser } from '@openuidev/react-lang'
+import { deskLibrary } from '../src/desk/library'
+import { createDeskTools } from '../src/desk/tools'
+import { recordings } from '../src/desk/replay'
+
+const parser = () => createParser(deskLibrary.toJSONSchema(), deskLibrary.root)
+
+function renderAnswer(response: string) {
+  return render(<Renderer response={response} library={deskLibrary} toolProvider={createDeskTools()} isStreaming={false} />)
+}
+
+function chunks(text: string, seed: number) {
+  const parts: string[] = []
+  let index = 0
+  let state = seed
+  while (index < text.length) {
+    state = (state * 1103515245 + 12345) % 2 ** 31
+    const size = 1 + (state % 23)
+    parts.push(text.slice(index, index + size))
+    index += size
+  }
+  return parts
+}
+
+describe('preset screens rendered from recorded answers', () => {
+  test('waiting preset lists waiting sessions, longest wait first, with a count from the query', async () => {
+    renderAnswer(recordings.waiting)
+    const list = await screen.findByRole('list', { name: /needs you/i })
+    const rows = await within(list).findAllByRole('button')
+    expect(rows[0]!.textContent).toContain('Review the route preview')
+    expect(rows[0]!.textContent).toContain('1h 40m')
+    const tools = createDeskTools()
+    const waiting = (await tools.list_sessions!({ status: 'waiting' })) as unknown[]
+    expect(rows).toHaveLength(waiting.length)
+    expect(screen.getByLabelText('Waiting').textContent).toContain(String(waiting.length))
+  })
+
+  test('usage preset draws one bar per model with totals from usage_breakdown and offers filter chips', async () => {
+    renderAnswer(recordings.usage)
+    const bars = await screen.findByRole('list', { name: /tokens by model/i })
+    const expected = (await createDeskTools().usage_breakdown!({ groupBy: 'model' })) as {
+      buckets: { key: string; totalTokens: number }[]
+    }
+    for (const bucket of expected.buckets) expect(bars.textContent).toContain(bucket.key)
+    expect(within(bars).getAllByRole('listitem')).toHaveLength(expected.buckets.length)
+    expect(screen.getByRole('group', { name: 'Group by' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Agent' })).toBeTruthy()
+  })
+
+  test('limits preset shows quota meters and a callout naming the tightest window', async () => {
+    renderAnswer(recordings.limits)
+    const meters = await screen.findAllByRole('meter')
+    const quotas = (await createDeskTools().quota_status!({})) as { tool: string; window: string; utilization: number }[]
+    expect(meters).toHaveLength(quotas.length)
+    const tightest = [...quotas].sort((a, b) => b.utilization - a.utilization)[0]!
+    expect((await screen.findByRole('note')).textContent).toContain(`${tightest.tool} ${tightest.window}`)
+  })
+
+  // Small numbers can legitimately appear as thresholds (">= 85"), so only values that cannot be a coincidence are checked.
+  test('recordings never type in the data the tools return', async () => {
+    const tools = createDeskTools()
+    const usage = (await tools.usage_breakdown!({ groupBy: 'model' })) as {
+      buckets: { totalTokens: number }[]
+      total: { totalTokens: number }
+    }
+    const quotas = (await tools.quota_status!({})) as { resetsAt: string }[]
+    const waiting = (await tools.list_sessions!({ status: 'waiting' })) as { id: string; title: string }[]
+    const dataValues = [
+      String(usage.total.totalTokens),
+      ...usage.buckets.map((bucket) => String(bucket.totalTokens)),
+      ...quotas.map((quota) => quota.resetsAt),
+      ...waiting.flatMap((session) => [session.id, session.title]),
+    ]
+    expect(dataValues.length).toBeGreaterThan(10)
+    for (const text of Object.values(recordings)) {
+      for (const value of dataValues) expect(text.includes(value), `${value} typed into a recording`).toBe(false)
+    }
+    expect(`waiting = ${waiting[0]!.title}`.includes(waiting[0]!.title)).toBe(true)
+  })
+
+  test.each(Object.keys(recordings))('recording %s parses with zero errors whole and in random chunks', (id) => {
+    const text = recordings[id as keyof typeof recordings]
+    expect(parser().parse(text).meta.errors).toEqual([])
+    for (const seed of [1, 7, 42]) {
+      const streaming = createStreamingParser(deskLibrary.toJSONSchema(), deskLibrary.root)
+      let last
+      for (const part of chunks(text, seed)) last = streaming.push(part)
+      expect(last?.meta.errors ?? []).toEqual([])
+      expect(last?.root).toBeTruthy()
+    }
+  })
+})

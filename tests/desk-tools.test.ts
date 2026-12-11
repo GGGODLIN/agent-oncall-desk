@@ -1,0 +1,30 @@
+import { createDeskTools } from '../src/desk/tools'
+
+describe('desk tool adapter (what the Renderer calls)', () => {
+  test('ignores arguments the tool does not declare, so a model-added key cannot blank a screen', async () => {
+    const tools = createDeskTools()
+    const plain = (await tools.usage_breakdown!({ groupBy: 'tool' })) as { total: { totalTokens: number } }
+    const withExtras = (await tools.usage_breakdown!({ groupBy: 'tool', days: 7, range: '7d' })) as { total: { totalTokens: number } }
+    expect(plain.total.totalTokens).toBeGreaterThan(0)
+    expect(withExtras).toEqual(plain)
+    const sessions = (await tools.list_sessions!({ status: 'waiting', limit: 10 })) as { status: string }[]
+    expect(sessions.length).toBeGreaterThan(0)
+    expect(sessions.every((session) => session.status === 'waiting')).toBe(true)
+  })
+
+  test('treats "all", empty and null filters as no filter', async () => {
+    const tools = createDeskTools()
+    const everything = (await tools.list_sessions!({})) as unknown[]
+    expect(await tools.list_sessions!({ tool: 'all', status: '', project: null })).toEqual(everything)
+  })
+
+  test('snoozes by minutes on the desk clock and the session leaves the waiting list', async () => {
+    const tools = createDeskTools(new Date('2026-12-18T09:00:00.000Z'))
+    const [first] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
+    const snoozed = (await tools.snooze_session!({ id: first!.id, minutes: 45 })) as { status: string; snoozedUntil: string }
+    expect(snoozed).toMatchObject({ status: 'snoozed', snoozedUntil: '2026-12-18T09:45:00.000Z' })
+    const waiting = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
+    expect(waiting.map((session) => session.id)).not.toContain(first!.id)
+    expect(waiting.length).toBeGreaterThan(0)
+  })
+})

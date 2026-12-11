@@ -1,0 +1,7 @@
+root = Desk("Quota status", [tightest, meters])
+quotas = Query("quota_status", {}, [])
+tightest = Callout(riskTone, tightestTitle, tightestBody)
+riskTone = @Max(quotas.utilization) >= 90 ? "alert" : (@Max(quotas.utilization) >= 75 ? "warn" : "good")
+tightestTitle = @Max(quotas.utilization) >= 75 ? "Tightest window: " + @First(@Sort(quotas, "utilization", "desc")).tool + " " + @First(@Sort(quotas, "utilization", "desc")).window + " at " + @Round(@Max(quotas.utilization)) + "%" : "All windows have headroom"
+tightestBody = "Highest utilization is " + @Round(@Max(quotas.utilization)) + "% with reset in " + @Round(@First(@Sort(quotas, "utilization", "desc")).resetInMinutes) + " min."
+meters = QuotaMeters("Windows, riskiest first", @Sort(quotas, "utilization", "desc"))

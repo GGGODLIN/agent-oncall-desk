@@ -1,0 +1,90 @@
+import { createDeskStore, DEFAULT_DESK_NOW } from '../data'
+
+export type DeskToolProvider = Record<string, (args: Record<string, unknown>) => Promise<unknown>>
+
+const DEFAULT_SNOOZE_MINUTES = 30
+
+// Model-written arguments carry placeholders for "no filter" and sometimes extra keys the store would reject
+// wholesale; keep only declared arguments that hold a real value so one stray key cannot blank a screen.
+function cleanArgs(args: Record<string, unknown>, declared: readonly string[]) {
+  return Object.fromEntries(
+    Object.entries(args ?? {}).filter(
+      ([key, value]) => declared.includes(key) && value !== null && value !== undefined && value !== '' && value !== 'all',
+    ),
+  )
+}
+
+const declaredArgs = (name: string) => Object.keys(deskToolSpecs.find((spec) => spec.name === name)?.inputSchema.properties ?? {})
+
+export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW)): DeskToolProvider {
+  const { tools } = createDeskStore({ now })
+  const wrapped: DeskToolProvider = {}
+  for (const [name, run] of Object.entries(tools)) {
+    const declared = declaredArgs(name)
+    wrapped[name] = (args) => run(cleanArgs(args, declared))
+  }
+  // The model cannot know the desk's synthetic clock, so it asks for minutes and the adapter computes the time.
+  wrapped.snooze_session = (args) => {
+    const { id, minutes } = cleanArgs(args, declaredArgs('snooze_session'))
+    const span = typeof minutes === 'number' && minutes > 0 ? minutes : DEFAULT_SNOOZE_MINUTES
+    const until = new Date(now.getTime() + span * 60_000).toISOString()
+    return tools.snooze_session({ id, until })
+  }
+  return wrapped
+}
+
+const str = (description: string) => ({ type: 'string', description })
+const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required })
+
+export const deskToolSpecs = [
+  {
+    name: 'list_sessions',
+    description:
+      'Agent sessions as an array of rows {id, tool, project, title, status, waitingReason, waitingMinutes}, sorted by waitingMinutes descending.',
+    inputSchema: object({
+      status: str('"waiting" | "running" | "done" | "snoozed" | "handled"'),
+      tool: str('"claude-code" | "codex" | "pi"'),
+      project: str('project name'),
+    }),
+    outputSchema: { type: 'array' },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'get_session',
+    description:
+      'One session {id, tool, project, title, status, waitingReason, waitingMinutes, recentEvents: [{at, summary}]}. Returns {ok: false, error} for an unknown id.',
+    inputSchema: object({ id: str('session id from list_sessions') }, ['id']),
+    outputSchema: { type: 'object' },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'usage_breakdown',
+    description:
+      'Token usage over the last 7 days: {groupBy, buckets: [{key, inputTokens, outputTokens, totalTokens}], total: {inputTokens, outputTokens, totalTokens}}.',
+    inputSchema: object(
+      { groupBy: str('"model" | "tool"'), tool: str('"claude-code" | "codex" | "pi"'), project: str('project name') },
+      ['groupBy'],
+    ),
+    outputSchema: { type: 'object' },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'quota_status',
+    description: 'Quota windows as an array of rows {tool, window ("5h" | "7d"), utilization (percent 0-100), resetInMinutes, resetsAt}.',
+    inputSchema: object({}),
+    outputSchema: { type: 'array' },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'snooze_session',
+    description: 'Snoozes a waiting session so it leaves the waiting list.',
+    inputSchema: object({ id: str('session id'), minutes: { type: 'number', description: 'snooze length, default 30' } }, ['id']),
+    outputSchema: { type: 'object' },
+  },
+  {
+    name: 'mark_handled',
+    description: 'Marks a waiting session handled so it leaves the waiting list.',
+    inputSchema: object({ id: str('session id') }, ['id']),
+    outputSchema: { type: 'object' },
+  },
+]

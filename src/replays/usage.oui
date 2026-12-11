@@ -1,0 +1,13 @@
+root = Desk("Where your quota went this week", [meters, tightest, bars, filters])
+$groupBy = "model"
+$tool = "all"
+quota = Query("quota_status", {}, [])
+usage = Query("usage_breakdown", {groupBy: $groupBy, tool: $tool}, {buckets: [], total: {totalTokens: 0}})
+sortedQuota = @Sort(quota, "utilization", "desc")
+top = @First(sortedQuota)
+meters = QuotaMeters("Quota windows", sortedQuota)
+tightest = Callout(top.utilization >= 90 ? "alert" : top.utilization >= 70 ? "warn" : "info", "Tightest window: " + top.tool + " " + top.window, @Round(top.utilization, 0) + "% used, resets in " + @Round(top.resetInMinutes / 60, 1) + "h")
+filters = Row([groupChips, toolChips])
+groupChips = ChipGroup("Group by", ["model", "tool"], $groupBy)
+toolChips = ChipGroup("Agent", ["all", "claude-code", "codex", "pi"], $tool)
+bars = UsageBars("Tokens by " + $groupBy, usage.buckets)
