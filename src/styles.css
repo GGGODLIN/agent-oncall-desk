@@ -58,6 +58,9 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .skeleton span:last-child { height: 120px; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton span { animation: none; } }
+.query-problem { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 14px; border-radius: var(--radius); border: 1px solid #f2b84b66; background: #f2b84b12; font-size: 14px; }
+.query-problem .retry { border: 1px solid #f2b84b88; background: transparent; border-radius: 8px; padding: 5px 12px; white-space: nowrap; }
+.draw-notice { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 .placeholder { color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); padding: 32px; text-align: center; }
 
 .desk { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px #0006; }

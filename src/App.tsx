@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Renderer } from '@openuidev/react-lang'
 import { readChatText } from './chat'
-import { deskLibrary } from './desk/library'
+import { DeskAnswer } from './desk/answer'
 import { presets, systemPrompt, type PresetId } from './desk/prompt'
 import { recordings, replayChunks } from './desk/replay'
 import { createDeskTools } from './desk/tools'
@@ -165,7 +164,7 @@ export default function App({ replayDelayMs = 30 }: { replayDelayMs?: number }) 
                 <span />
               </div>
             ) : null}
-            <Renderer key={answer.id} response={answer.text} library={deskLibrary} toolProvider={tools} isStreaming={answer.streaming} />
+            <DeskAnswer key={answer.id} response={answer.text} tools={tools} isStreaming={answer.streaming} />
           </>
         ) : !failure && !notice ? (
           <p className="placeholder">Pick a question above. The model picks the screen; the numbers come from your agents.</p>

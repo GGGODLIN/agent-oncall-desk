@@ -16,19 +16,37 @@ function cleanArgs(args: Record<string, unknown>, declared: readonly string[]) {
 
 const declaredArgs = (name: string) => Object.keys(deskToolSpecs.find((spec) => spec.name === name)?.inputSchema.properties ?? {})
 
+type StoreFailure = { ok: false; error: { message: string } }
+const isFailure = (result: unknown): result is StoreFailure =>
+  typeof result === 'object' && result !== null && (result as { ok?: unknown }).ok === false
+
+// The store reports failures as values; the Renderer only shows its error-and-retry UI for thrown errors.
+async function orThrow(result: Promise<unknown>) {
+  const value = await result
+  if (isFailure(value)) throw new Error(value.error.message)
+  return value
+}
+
 export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW)): DeskToolProvider {
   const { tools } = createDeskStore({ now })
   const wrapped: DeskToolProvider = {}
   for (const [name, run] of Object.entries(tools)) {
     const declared = declaredArgs(name)
-    wrapped[name] = (args) => run(cleanArgs(args, declared))
+    wrapped[name] = (args) => orThrow(run(cleanArgs(args, declared)))
+  }
+  // Nothing selected (or a stale id) is the normal empty state of a detail panel, not a failure.
+  wrapped.get_session = async (args) => {
+    const { id } = cleanArgs(args, declaredArgs('get_session'))
+    if (typeof id !== 'string') return null
+    const session = await tools.get_session({ id })
+    return isFailure(session) ? null : session
   }
   // The model cannot know the desk's synthetic clock, so it asks for minutes and the adapter computes the time.
   wrapped.snooze_session = (args) => {
     const { id, minutes } = cleanArgs(args, declaredArgs('snooze_session'))
     const span = typeof minutes === 'number' && minutes > 0 ? minutes : DEFAULT_SNOOZE_MINUTES
     const until = new Date(now.getTime() + span * 60_000).toISOString()
-    return tools.snooze_session({ id, until })
+    return orThrow(tools.snooze_session({ id, until }))
   }
   return wrapped
 }
