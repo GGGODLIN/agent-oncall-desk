@@ -102,3 +102,52 @@ test.each([
   expectNoKey(response, text)
   expect(text).toBe(`event: text\ndata: "Partial answer"\n\nevent: error\ndata: ${JSON.stringify({ error })}\n\n`)
 })
+
+const sseUpstream = (text: string) => async () => new Response(new ReadableStream<Uint8Array>({ start(controller) {
+  controller.enqueue(encoder.encode(text))
+  controller.close()
+} }), { headers: upstreamHeaders })
+
+test('an upstream that finishes without any text ends with an explicit error, not a silent empty answer', async () => {
+  const response = await postChat(createApp({ baseUrl, apiKey, model, fetchUpstream: sseUpstream('data: [DONE]\n\n') }))
+  const text = await response.text()
+  expect(text).toContain('event: error')
+  expect(text).not.toContain('event: done')
+})
+
+test('rejects chat requests from another origin or without a JSON body before calling the model', async () => {
+  let calls = 0
+  const app = createApp({ baseUrl, apiKey, model, fetchUpstream: async () => { calls++; return new Response(null, { status: 500 }) } })
+  const foreign = await app.request('/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+    body: JSON.stringify({ messages }),
+  })
+  expect(foreign.status).toBe(403)
+  const form = await app.request('/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify({ messages }),
+  })
+  expect(form.status).toBe(415)
+  expect(calls).toBe(0)
+  const local = await app.request('/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost:5173' },
+    body: JSON.stringify({ messages }),
+  })
+  expect(local.status).toBe(502)
+  expect(calls).toBe(1)
+})
+
+test('rejects oversized chat bodies before calling the model', async () => {
+  let calls = 0
+  const app = createApp({ baseUrl, apiKey, model, fetchUpstream: async () => { calls++; return new Response(null, { status: 500 }) } })
+  const huge = await app.request('/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(70_000) }] }),
+  })
+  expect(huge.status).toBe(413)
+  expect(calls).toBe(0)
+})

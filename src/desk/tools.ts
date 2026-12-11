@@ -3,6 +3,7 @@ import { createDeskStore, DEFAULT_DESK_NOW } from '../data'
 export type DeskToolProvider = Record<string, (args: Record<string, unknown>) => Promise<unknown>>
 
 const DEFAULT_SNOOZE_MINUTES = 30
+const MAX_SNOOZE_MINUTES = 7 * 24 * 60
 
 // Model-written arguments carry placeholders for "no filter" and sometimes extra keys the store would reject
 // wholesale; keep only declared arguments that hold a real value so one stray key cannot blank a screen.
@@ -44,7 +45,9 @@ export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW)): DeskToo
   // The model cannot know the desk's synthetic clock, so it asks for minutes and the adapter computes the time.
   wrapped.snooze_session = (args) => {
     const { id, minutes } = cleanArgs(args, declaredArgs('snooze_session'))
-    const span = typeof minutes === 'number' && minutes > 0 ? minutes : DEFAULT_SNOOZE_MINUTES
+    const asked = typeof minutes === 'string' ? Number(minutes) : minutes
+    const span =
+      typeof asked === 'number' && Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_SNOOZE_MINUTES) : DEFAULT_SNOOZE_MINUTES
     const until = new Date(now.getTime() + span * 60_000).toISOString()
     return orThrow(tools.snooze_session({ id, until }))
   }
@@ -85,7 +88,14 @@ export const deskToolSpecs = [
     description:
       'Token usage over the last 7 days: {groupBy, buckets: [{key, inputTokens, outputTokens, totalTokens}], total: {inputTokens, outputTokens, totalTokens}}.',
     inputSchema: object(
-      { groupBy: str('"model" | "tool"'), tool: str('"claude-code" | "codex" | "pi"'), project: str('project name') },
+      {
+        groupBy: str('"model" | "tool"'),
+        tool: str('"claude-code" | "codex" | "pi"'),
+        model: str('model key from a previous usage_breakdown by model'),
+        project: str('project name'),
+        from: str('YYYY-MM-DD, inclusive; give both from and to or neither (default: last 7 days)'),
+        to: str('YYYY-MM-DD, inclusive'),
+      },
       ['groupBy'],
     ),
     outputSchema: { type: 'object' },

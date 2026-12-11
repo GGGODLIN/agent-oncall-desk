@@ -9,6 +9,9 @@ function show(response: string, tools: DeskToolProvider = createDeskTools(), isS
   return render(<DeskAnswer response={response} isStreaming={isStreaming} tools={tools} />)
 }
 
+const initialGroup = (/\$groupBy = "(model|tool)"/.exec(recordings.usage)?.[1] ?? 'model') as 'model' | 'tool'
+const otherGroup = initialGroup === 'model' ? 'tool' : 'model'
+
 const waitingRows = async () => within(await screen.findByRole('list', { name: /needs you/i })).findAllByRole('button')
 
 describe('acting on an answer', () => {
@@ -34,16 +37,17 @@ describe('acting on an answer', () => {
     const id = detail.getAttribute('aria-label')!.replace('Session ', '')
     fireEvent.click(within(detail).getByRole('button', { name: /mark handled/i }))
     await waitFor(async () => expect((await waitingRows()).length).toBe(before.length - 1))
+    expect(await tools.get_session!({ id })).toMatchObject({ id, status: 'handled' })
     await expect(tools.mark_handled!({ id })).resolves.toMatchObject({ id, status: 'handled' })
     expect((await waitingRows()).length).toBe(before.length - 1)
   })
 
   test('toggling the group-by chip regroups the bars to match the tool result', async () => {
     show(recordings.usage)
-    await screen.findByRole('list', { name: /tokens by model/i })
-    fireEvent.click(within(screen.getByRole('group', { name: 'Group by' })).getByRole('button', { name: 'tool' }))
-    const bars = await screen.findByRole('list', { name: /tokens by tool/i })
-    const expected = (await createDeskTools().usage_breakdown!({ groupBy: 'tool' })) as { buckets: { key: string }[] }
+    await screen.findByRole('list', { name: new RegExp(`tokens by ${initialGroup}`, 'i') })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Group by' })).getByRole('button', { name: otherGroup }))
+    const bars = await screen.findByRole('list', { name: new RegExp(`tokens by ${otherGroup}`, 'i') })
+    const expected = (await createDeskTools().usage_breakdown!({ groupBy: otherGroup })) as { buckets: { key: string }[] }
     expect(within(bars).getAllByRole('listitem').map((item) => item.textContent?.split(/\d/)[0])).toEqual(
       expected.buckets.map((bucket) => bucket.key),
     )
@@ -57,6 +61,31 @@ describe('acting on an answer', () => {
     expect(chips.every((chip) => (chip as HTMLButtonElement).disabled)).toBe(true)
     rerender(<DeskAnswer response={recordings.usage} isStreaming={false} tools={createDeskTools()} />)
     await waitFor(() => expect(chips.every((chip) => !(chip as HTMLButtonElement).disabled)).toBe(true))
+  })
+
+  test('action buttons cannot fire a mutation while streaming, and can once streaming ends', async () => {
+    let calls = 0
+    const tools = { ...createDeskTools(), mark_handled: async () => { calls += 1; return { ok: true } } }
+    const program = 'root = Desk("Act", [btn])\ndone = Mutation("mark_handled", {id: "desk-01"})\nbtn = ActionButton("Mark handled", @Run(done))'
+    const { rerender } = show(program, tools, true)
+    const button = await screen.findByRole('button', { name: 'Mark handled' })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(button)
+    expect(calls).toBe(0)
+    rerender(<DeskAnswer response={program} isStreaming={false} tools={tools} />)
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Mark handled' }) as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark handled' }))
+    await waitFor(() => expect(calls).toBe(1))
+  })
+
+  test('a failing action says so instead of failing silently', async () => {
+    const tools = { ...createDeskTools(), snooze_session: async () => { throw new Error('snooze service down') } }
+    show(recordings.waiting, tools)
+    fireEvent.click((await waitingRows())[0]!)
+    const detail = await screen.findByLabelText('Session desk-01')
+    fireEvent.click(within(detail).getByRole('button', { name: /snooze 30m/i }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('snooze_session')
   })
 
   test('a line the library cannot draw leaves the rest visible and adds a small notice', async () => {
@@ -80,9 +109,10 @@ describe('acting on an answer', () => {
     show(recordings.usage, flaky)
     const problem = await screen.findByRole('alert')
     expect(problem.textContent).toContain('usage_breakdown')
-    expect((await screen.findAllByRole('meter')).length).toBeGreaterThan(0)
+    const chips = within(await screen.findByRole('group', { name: 'Group by' })).getAllByRole('button')
+    expect(chips.every((chip) => !(chip as HTMLButtonElement).disabled)).toBe(true)
     fireEvent.click(within(problem).getByRole('button', { name: /try again/i }))
-    expect(await screen.findByRole('list', { name: /tokens by model/i })).toBeTruthy()
+    expect(await screen.findByRole('list', { name: new RegExp(`tokens by ${initialGroup}`, 'i') })).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 

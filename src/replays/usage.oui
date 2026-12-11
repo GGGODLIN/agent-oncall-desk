@@ -1,13 +1,12 @@
-root = Desk("Where your quota went this week", [meters, tightest, bars, filters])
-$groupBy = "model"
+root = Desk("Where your quota went this week", [filters, totals, bars, tightest])
+$groupBy = "tool"
 $tool = "all"
-quota = Query("quota_status", {}, [])
 usage = Query("usage_breakdown", {groupBy: $groupBy, tool: $tool}, {buckets: [], total: {totalTokens: 0}})
-sortedQuota = @Sort(quota, "utilization", "desc")
-top = @First(sortedQuota)
-meters = QuotaMeters("Quota windows", sortedQuota)
-tightest = Callout(top.utilization >= 90 ? "alert" : top.utilization >= 70 ? "warn" : "info", "Tightest window: " + top.tool + " " + top.window, @Round(top.utilization, 0) + "% used, resets in " + @Round(top.resetInMinutes / 60, 1) + "h")
+quota = Query("quota_status", {}, [])
 filters = Row([groupChips, toolChips])
-groupChips = ChipGroup("Group by", ["model", "tool"], $groupBy)
+groupChips = ChipGroup("Group by", ["tool", "model"], $groupBy)
 toolChips = ChipGroup("Agent", ["all", "claude-code", "codex", "pi"], $tool)
+totals = Row([total])
+total = StatTile("Tokens used", usage.total.totalTokens, "last 7 days")
 bars = UsageBars("Tokens by " + $groupBy, usage.buckets)
+tightest = Callout("warn", "Tightest window: " + @First(quota).tool + " " + @First(quota).window, @First(quota).utilization + "% used, resets in " + @First(quota).resetInMinutes + " min")

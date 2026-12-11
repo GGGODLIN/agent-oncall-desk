@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import App from '../src/App'
 import { recordings } from '../src/desk/replay'
 
@@ -89,6 +89,23 @@ describe('App shell', () => {
     fireEvent.click(screen.getByRole('button', { name: /use replay/i }))
     expect((await screen.findAllByRole('meter')).length).toBeGreaterThan(0)
     expect(screen.getByTestId('source-badge').textContent).toBe('DETERMINISTIC_REPLAY')
+  })
+
+  test('asking is disabled until the app knows whether a live model is configured', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/config') { await gate; return Response.json({ live: true, model: 'demo-model' }) }
+      return streamOf(recordings.waiting)
+    }))
+    render(<App replayDelayMs={0} />)
+    const button = await preset(/waiting on me/i)
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { release() })
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(button)
+    expect(await screen.findByRole('list', { name: /needs you/i })).toBeTruthy()
+    expect(screen.getByTestId('source-badge').textContent).toBe('LIVE · demo-model')
   })
 
   test('late chunks from an abandoned answer never overwrite the newer screen', async () => {

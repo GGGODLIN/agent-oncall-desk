@@ -245,18 +245,19 @@ const QuotaMeters = defineComponent({
         <h3 className="panel-title">{text(props.title)}</h3>
         <ul className="meters">
           {rows.map((row) => {
-            const used = Math.max(0, Math.min(100, num(row.utilization) ?? 0))
+            const raw = num(row.utilization)
+            const used = raw === null ? null : Math.max(0, Math.min(100, raw))
             const reset = num(row.resetInMinutes)
-            const tone = used >= 90 ? 'alert' : used >= 75 ? 'warn' : 'good'
+            const tone = used === null ? 'unknown' : used >= 90 ? 'alert' : used >= 75 ? 'warn' : 'good'
             return (
               <li key={`${text(row.tool)}-${text(row.window)}`} className={`meter tone-${tone}`}>
                 <span className="meter-name">
                   {text(row.tool)} <em>{text(row.window)}</em>
                 </span>
-                <span className="meter-track" role="meter" aria-valuenow={used} aria-valuemin={0} aria-valuemax={100} aria-label={`${text(row.tool)} ${text(row.window)}`}>
-                  <span className="meter-fill" style={{ width: `${used}%` }} />
+                <span className="meter-track" role="meter" aria-valuenow={used ?? undefined} aria-valuemin={0} aria-valuemax={100} aria-label={`${text(row.tool)} ${text(row.window)}`}>
+                  <span className="meter-fill" style={{ width: `${used ?? 0}%` }} />
                 </span>
-                <span className="meter-value">{used}%</span>
+                <span className="meter-value">{used === null ? '—' : `${used}%`}</span>
                 <span className="meter-reset">{reset !== null ? `resets in ${formatMinutes(reset)}` : ''}</span>
               </li>
             )

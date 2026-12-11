@@ -89,7 +89,7 @@ export default function App({ replayDelayMs = 30 }: { replayDelayMs?: number }) 
   function submit(event: FormEvent) {
     event.preventDefault()
     const question = draft.trim()
-    if (!question) return
+    if (!question || !config) return
     const presetId = presets.find((item) => item.question.toLowerCase() === question.toLowerCase())?.id
     void ask(question, presetId)
   }
@@ -126,13 +126,13 @@ export default function App({ replayDelayMs = 30 }: { replayDelayMs?: number }) 
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button type="submit" className="ask" disabled={!draft.trim()}>
+        <button type="submit" className="ask" disabled={!config || !draft.trim()}>
           Ask
         </button>
       </form>
       <nav className="presets" aria-label="Preset questions">
         {presets.map((preset) => (
-          <button key={preset.id} type="button" className="preset" onClick={() => askPreset(preset.id)}>
+          <button key={preset.id} type="button" className="preset" disabled={!config} onClick={() => askPreset(preset.id)}>
             {preset.question}
           </button>
         ))}

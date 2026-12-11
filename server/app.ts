@@ -1,10 +1,24 @@
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { readEvents } from '../src/sse'
 
 const MAX_TOKENS = 2000
 const REQUEST_TIMEOUT_MS = 30_000
 const REQUEST_FAILED = 'Model request failed.'
 const REQUEST_TIMED_OUT = 'Model request timed out.'
+// The system prompt alone is about 19 KB; anything far above that is not a desk question.
+const MAX_BODY_BYTES = 64 * 1024
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+// Only pages served from this machine may spend the configured model key.
+function isLocalOrigin(origin: string | undefined) {
+  if (!origin) return true
+  try {
+    return LOCAL_HOSTS.has(new URL(origin).hostname)
+  } catch {
+    return false
+  }
+}
 
 type AppOptions = {
   fetchUpstream?: typeof fetch
@@ -25,10 +39,12 @@ function safeTextBoundary(key: string, text: string) {
 
 async function* chatEvents(body: ReadableStream<Uint8Array>, apiKey: string, signal: AbortSignal, timeout: AbortSignal) {
   let pending = ''
+  let sawText = false
   try {
     for await (const { event, data } of readEvents(body, signal)) {
       if (event === 'error') throw new Error(REQUEST_FAILED)
       if (data === '[DONE]') {
+        if (!sawText && !pending.trim()) throw new Error(REQUEST_FAILED)
         if (pending) yield { event: 'text', data: pending }
         yield { event: 'done', data: null }
         return
@@ -43,6 +59,7 @@ async function* chatEvents(body: ReadableStream<Uint8Array>, apiKey: string, sig
       const boundary = safeTextBoundary(apiKey, accumulated)
       const text = accumulated.slice(0, boundary)
       pending = accumulated.slice(boundary)
+      if (text.trim()) sawText = true
       if (text) yield { event: 'text', data: text }
     }
     throw new Error(REQUEST_FAILED)
@@ -63,7 +80,9 @@ export function createApp({
 
   app.get('/api/config', (c) => c.json({ live, model: live ? model : null }))
 
-  app.post('/api/chat', async (c) => {
+  app.post('/api/chat', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'Request too large.' }, 413) }), async (c) => {
+    if (!isLocalOrigin(c.req.header('origin'))) return c.json({ error: 'Forbidden origin.' }, 403)
+    if (!c.req.header('content-type')?.startsWith('application/json')) return c.json({ error: 'Expected application/json.' }, 415)
     if (!live || !baseUrl) return c.json({ error: 'Live model is not configured.' }, 503)
 
     const input = await c.req.json<{ messages?: unknown }>().catch(() => null)

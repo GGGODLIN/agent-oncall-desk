@@ -21,6 +21,25 @@ describe('desk tool adapter (what the Renderer calls)', () => {
     for (let i = 1; i < rows.length; i++) expect(rows[i - 1]!.utilization).toBeGreaterThanOrEqual(rows[i]!.utilization)
   })
 
+  test('passes date and model filters through to the store', async () => {
+    const tools = createDeskTools()
+    const week = (await tools.usage_breakdown!({ groupBy: 'model' })) as { total: { totalTokens: number } }
+    const oneDayOneModel = (await tools.usage_breakdown!({ groupBy: 'model', from: '2026-12-18', to: '2026-12-18', model: 'demo-claude-swift' })) as {
+      buckets: { key: string; totalTokens: number }[]
+      total: { totalTokens: number }
+    }
+    expect(oneDayOneModel.buckets.map((bucket) => bucket.key)).toEqual(['demo-claude-swift'])
+    expect(oneDayOneModel.total.totalTokens).toBeGreaterThan(0)
+    expect(oneDayOneModel.total.totalTokens).toBeLessThan(week.total.totalTokens)
+  })
+
+  test('snooze accepts numeric strings and caps absurd lengths instead of failing', async () => {
+    const tools = createDeskTools(new Date('2026-12-18T09:00:00.000Z'))
+    const [a, b] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
+    expect(await tools.snooze_session!({ id: a!.id, minutes: '45' })).toMatchObject({ snoozedUntil: '2026-12-18T09:45:00.000Z' })
+    expect(await tools.snooze_session!({ id: b!.id, minutes: 999999999999 })).toMatchObject({ status: 'snoozed', snoozedUntil: '2026-12-25T09:00:00.000Z' })
+  })
+
   test('treats "all", empty and null filters as no filter', async () => {
     const tools = createDeskTools()
     const everything = (await tools.list_sessions!({})) as unknown[]

@@ -1,10 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import { Renderer, createStreamingParser, createParser } from '@openuidev/react-lang'
-import { deskLibrary } from '../src/desk/library'
+import { deskLibrary, formatTokens } from '../src/desk/library'
 import { createDeskTools } from '../src/desk/tools'
 import { recordings } from '../src/desk/replay'
 
 const parser = () => createParser(deskLibrary.toJSONSchema(), deskLibrary.root)
+// The recorded usage answer picks its own default grouping; tests follow it instead of assuming one.
+const initialGroup = (/\$groupBy = "(model|tool)"/.exec(recordings.usage)?.[1] ?? 'model') as 'model' | 'tool'
 
 function renderAnswer(response: string) {
   return render(<Renderer response={response} library={deskLibrary} toolProvider={createDeskTools()} isStreaming={false} />)
@@ -36,14 +38,21 @@ describe('preset screens rendered from recorded answers', () => {
     expect(screen.getByLabelText('Waiting').textContent).toContain(String(waiting.length))
   })
 
-  test('usage preset draws one bar per model with totals from usage_breakdown and offers filter chips', async () => {
+  test('usage preset draws one bar per group with totals from usage_breakdown and offers filter chips', async () => {
     renderAnswer(recordings.usage)
-    const bars = await screen.findByRole('list', { name: /tokens by model/i })
-    const expected = (await createDeskTools().usage_breakdown!({ groupBy: 'model' })) as {
+    const bars = await screen.findByRole('list', { name: new RegExp(`tokens by ${initialGroup}`, 'i') })
+    const expected = (await createDeskTools().usage_breakdown!({ groupBy: initialGroup })) as {
       buckets: { key: string; totalTokens: number }[]
+      total: { totalTokens: number }
     }
-    for (const bucket of expected.buckets) expect(bars.textContent).toContain(bucket.key)
-    expect(within(bars).getAllByRole('listitem')).toHaveLength(expected.buckets.length)
+    const totalTile = [...document.querySelectorAll('.stat')].find((tile) => /tokens/i.test(tile.textContent ?? ''))
+    expect(totalTile?.querySelector('.stat-value')?.textContent).toBe(formatTokens(expected.total.totalTokens))
+    const items = within(bars).getAllByRole('listitem')
+    expect(items).toHaveLength(expected.buckets.length)
+    expected.buckets.forEach((bucket, index) => {
+      expect(items[index]!.querySelector('.bar-key')?.textContent).toBe(bucket.key)
+      expect(items[index]!.querySelector('.bar-value')?.textContent).toBe(formatTokens(bucket.totalTokens))
+    })
     expect(screen.getByRole('group', { name: 'Group by' })).toBeTruthy()
     expect(screen.getByRole('group', { name: 'Agent' })).toBeTruthy()
   })
@@ -77,6 +86,25 @@ describe('preset screens rendered from recorded answers', () => {
       for (const value of dataValues) expect(text.includes(value), `${value} typed into a recording`).toBe(false)
     }
     expect(`waiting = ${waiting[0]!.title}`.includes(waiting[0]!.title)).toBe(true)
+  })
+
+  test('the waiting count follows the query result, not a number typed into the program', async () => {
+    const tools = createDeskTools()
+    const [first] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
+    await tools.mark_handled!({ id: first!.id })
+    const waiting = (await tools.list_sessions!({ status: 'waiting' })) as unknown[]
+    render(<Renderer response={recordings.waiting} library={deskLibrary} toolProvider={tools} isStreaming={false} />)
+    const rows = await within(await screen.findByRole('list', { name: /needs you/i })).findAllByRole('button')
+    expect(rows).toHaveLength(waiting.length)
+    expect(screen.getByLabelText('Waiting').querySelector('.stat-value')?.textContent).toBe(String(waiting.length))
+  })
+
+  test('a quota row without utilization reads as unknown, not 0%', async () => {
+    const tools = { ...createDeskTools(), quota_status: async () => [{ tool: 'codex', window: '7d', resetInMinutes: 60 }] }
+    render(<Renderer response={recordings.limits} library={deskLibrary} toolProvider={tools} isStreaming={false} />)
+    const meter = await screen.findByRole('meter')
+    expect(meter.closest('li')?.textContent).toContain('—')
+    expect(meter.closest('li')?.textContent).not.toContain('0%')
   })
 
   test('a stat tile whose value did not resolve shows a dash instead of a blank', async () => {
