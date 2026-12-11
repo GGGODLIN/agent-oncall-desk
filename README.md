@@ -27,7 +27,7 @@ Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, A
 
 ## Run it
 
-Requires Node.js 20 or later.
+Requires Node.js 22.12 or later on the 22 line, or Node.js 24+ (the versions Vite and Vitest support).
 
 ```sh
 npm install
@@ -51,7 +51,7 @@ npm run dev
 
 The server streams the completion back as server-sent events, caps each answer at 2,000 output tokens, and ends with an explicit error if the model has not finished 30 seconds after the request was accepted (or finishes without any text). It only accepts JSON requests up to 64 KB from pages on this machine (`Origin` must be localhost), so another website cannot spend your key through it. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway (the badge shows that name through `OPENUI_MODEL_LABEL`); it answers in about a second.
 
-To re-record the replay answers with your model: `OPENAI_BASE_URL=... OPENUI_MODEL=... npx tsx scripts/record-replays.mts`.
+To re-record the replay answers with your model: `OPENAI_BASE_URL=... OPENUI_MODEL=... npx tsx scripts/record-replays.mts`. It makes one model call per preset (billed to your key, without the server's 30-second limit) and overwrites `src/replays/*.oui`; pass preset ids (`waiting`, `usage`, `limits`) to record only those.
 
 ### Tests
 

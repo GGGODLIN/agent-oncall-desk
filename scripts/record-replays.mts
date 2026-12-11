@@ -1,5 +1,5 @@
 // Records one live answer per preset so the app can replay them without a model key.
-// Usage: OPENAI_BASE_URL=... OPENUI_MODEL=... [OPENAI_API_KEY=...] npx tsx scripts/record-replays.ts
+// Usage: OPENAI_BASE_URL=... OPENUI_MODEL=... [OPENAI_API_KEY=...] npx tsx scripts/record-replays.mts [waiting|usage|limits ...]
 import { writeFileSync } from 'node:fs'
 import { createParser } from '@openuidev/react-lang'
 import { deskLibrary } from '../src/desk/library.tsx'
