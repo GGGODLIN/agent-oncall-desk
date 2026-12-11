@@ -40,4 +40,3 @@ for (const preset of presets) {
   console.log(JSON.stringify({ preset: preset.id, chars: answer.length, errors: errors.map((e) => `${e.code}: ${e.message}`) }))
   if (errors.length === 0) writeFileSync(new URL(`../src/replays/${preset.id}.oui`, import.meta.url), `${answer}\n`)
 }
-writeFileSync(new URL('../src/replays/meta.json', import.meta.url), `${JSON.stringify({ model }, null, 2)}\n`)
