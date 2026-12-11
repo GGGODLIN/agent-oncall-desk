@@ -4,11 +4,11 @@ Ask about your AI coding agents and get the screen that answers it. When you run
 
 Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, Application track.
 
-![Sessions waiting on you, with the detail of the selected one](docs/waiting.jpg)
+![Sessions waiting on you, with the detail of the selected one](https://raw.githubusercontent.com/GGGODLIN/agent-oncall-desk/main/docs/waiting.jpg)
 
 | Where did my quota go? | Is anything about to hit a limit? |
 | --- | --- |
-| ![Usage by model with filter chips](docs/usage.jpg) | ![Quota meters, riskiest first](docs/limits.jpg) |
+| ![Usage by model with filter chips](https://raw.githubusercontent.com/GGGODLIN/agent-oncall-desk/main/docs/usage.jpg) | ![Quota meters, riskiest first](https://raw.githubusercontent.com/GGGODLIN/agent-oncall-desk/main/docs/limits.jpg) |
 
 ## What it does
 
@@ -22,12 +22,12 @@ Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, A
 1. **A purpose-built component library** ([src/desk/library.tsx](src/desk/library.tsx)): `Desk`, `Row`, `StatTile`, `SessionList`, `SessionDetail`, `UsageBars`, `ChipGroup`, `QuotaMeters`, `Callout`, `ActionButton`, defined with `defineComponent` and Zod. `library.prompt()` turns them, plus the tool specs and two example programs, into the system prompt ([src/desk/prompt.ts](src/desk/prompt.ts)).
 2. **The model writes the wiring, not the data.** It answers in OpenUI Lang with `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})` and `$variables`. The OpenUI runtime calls the tools through the Renderer's `toolProvider` ([src/desk/tools.ts](src/desk/tools.ts)); clicks, chips and mutations run without another model call. Snooze and mark handled only run from a button click, so a model that writes them as a `Query` gets an error instead of changing a session.
 3. **Streaming render.** The answer is drawn while it streams; buttons stay disabled until it finishes.
-4. **Honest labels.** The top-right badges say where the screen came from: `LIVE · <model>` when a model produced it (before the first answer it reads `CONNECTED · <model>`), `DETERMINISTIC_REPLAY` when a recorded answer is replayed, and `SEEDED_FIXTURE (synthetic)` because every session, quota and token count here is made up.
+4. **Honest labels.** The top-right badges say where the screen came from: `LIVE · <model>` when a model produced it (until the first part of a live answer arrives it reads `CONNECTED · <model>`), `DETERMINISTIC_REPLAY` when a recorded answer is replayed, and `SEEDED_FIXTURE (synthetic)` because every session, quota and token count here is made up.
 5. **Failures stay contained.** A line the library cannot draw is skipped with a small notice; a failing tool shows "Couldn't load <tool>" with **Try again** while the rest of the screen stays usable; if the model does not answer, a banner offers a one-click switch to replay.
 
 ## Run it
 
-Requires Node.js 22.12 or later on the 22 line, or Node.js 24+ (the versions Vite and Vitest support).
+Requires Node.js 22.22+, 24.15+ or 26+ (the versions Vite, Vitest and jsdom support).
 
 ```sh
 npm install
@@ -38,7 +38,7 @@ Open the URL Vite prints. With no model configured the app starts in replay mode
 
 ### Live mode
 
-Any OpenAI-compatible chat completions endpoint works. Set the variables listed in `.env.example` in your shell and run the small server next to Vite:
+Any OpenAI-compatible chat completions endpoint that streams server-sent events (`stream: true`, ending with `data: [DONE]`) works. Set the variables listed in `.env.example` in your shell and run the small server next to Vite:
 
 ```sh
 export OPENAI_BASE_URL=https://api.openai.com/v1   # or any compatible endpoint
@@ -49,9 +49,9 @@ npm run server   # http://127.0.0.1:8790, proxied by Vite under /api
 npm run dev
 ```
 
-The server streams the completion back as server-sent events, caps each answer at 2,000 output tokens, and ends with an explicit error if the model has not finished 30 seconds after the request was accepted (or finishes without any text). It only accepts JSON requests up to 64 KB from pages on this machine (`Origin` must be localhost), so another website cannot spend your key through it. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway (the badge shows that name through `OPENUI_MODEL_LABEL`); it answers in about a second.
+The server streams the completion back as server-sent events, asks the model for at most 2,000 output tokens (`max_tokens`), and ends with an explicit error if the model has not finished 30 seconds after the request was accepted (or finishes without any text). It only accepts JSON requests up to 64 KB and refuses any request whose `Origin` is not localhost, so a page on another website cannot spend your key through it; requests with no `Origin` (curl and other local tools) are allowed. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway (the badge shows that name through `OPENUI_MODEL_LABEL`); it answers in about a second.
 
-To re-record the replay answers with your model: `OPENAI_BASE_URL=... OPENUI_MODEL=... npx tsx scripts/record-replays.mts`. It makes one model call per preset (billed to your key, without the server's 30-second limit) and overwrites `src/replays/*.oui`; pass preset ids (`waiting`, `usage`, `limits`) to record only those.
+To re-record the replay answers with your model: `OPENAI_BASE_URL=... OPENUI_MODEL=... npx tsx scripts/record-replays.mts`. It makes one model call per preset (billed to your key, without the server's 30-second limit) and overwrites `src/replays/<preset>.oui` when the new answer parses without errors; pass preset ids (`waiting`, `usage`, `limits`) to record only those.
 
 ### Tests
 
@@ -64,7 +64,7 @@ The data store is checked with property-based tests (usage totals add up for any
 
 ## Known limitations
 
-- Typed numbers are blocked only in `StatTile` values: before drawing, the app replaces a number the model typed into a tile (directly, as quoted text, or through a variable) with "—" and says so ([src/desk/guard.ts](src/desk/guard.ts)). Digits the model writes inside callout or label text are not checked.
+- Typed numbers are blocked only in `StatTile` values: before drawing, the app replaces a number the model typed into a tile (as a number, as quoted digits, as quoted pieces joined with `+`, or through a variable; on its own line or inline inside another component) with "—" and says so ([src/desk/guard.ts](src/desk/guard.ts)). Digits the model writes inside callout or label text are not checked.
 - Model wording can disagree with the data around it (for example a tile saying "no window over 80%" next to a 92% window); the meters and numbers themselves come from the tools.
 - The SSE reader expects LF or CRLF line endings, which OpenAI-compatible servers use; bare CR is not supported.
 

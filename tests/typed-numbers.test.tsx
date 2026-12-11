@@ -26,6 +26,20 @@ describe('numbers the model types into a StatTile are not shown', () => {
     expect(text).toContain('StatTile("Waiting", "—", "sessions")')
   })
 
+  test('a tile written inline inside another component is checked too', () => {
+    const { text, hidden } = hideTypedNumbers('stats = Row([StatTile("Waiting", 42), StatTile("Count", @Count(waiting))])')
+    expect(hidden).toEqual(['stats'])
+    expect(text).toBe('stats = Row([StatTile("Waiting", "—"), StatTile("Count", @Count(waiting))])')
+  })
+
+  test('digits joined from typed pieces are hidden, while a query value with a typed unit is kept', () => {
+    const typed = hideTypedNumbers('t = StatTile("Used", "9" + "2%")')
+    expect(typed.hidden).toEqual(['t'])
+    expect(typed.text).toBe('t = StatTile("Used", "—")')
+    const fromQuery = 't = StatTile("Used", @First(quota).utilization + "%")'
+    expect(hideTypedNumbers(fromQuery)).toEqual({ text: fromQuery, hidden: [] })
+  })
+
   test('a half-streamed number is hidden before the rest of the line arrives', () => {
     const { text, hidden } = hideTypedNumbers('t = StatTile("Waiting", 4')
     expect(hidden).toEqual(['t'])

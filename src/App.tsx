@@ -100,7 +100,8 @@ export default function App({ replayDelayMs = 30 }: { replayDelayMs?: number }) 
   }
 
   // LIVE only labels a screen a live call produced; with no such screen the badge just names the connected model.
-  const sourceLabel = answer
+  const liveScreen = answer?.source === 'live' && answer.text.length > 0
+  const sourceLabel = answer && (answer.source !== 'live' || liveScreen)
     ? answer.source === 'live'
       ? `LIVE · ${answer.model ?? 'model'}`
       : 'DETERMINISTIC_REPLAY'
@@ -119,7 +120,7 @@ export default function App({ replayDelayMs = 30 }: { replayDelayMs?: number }) 
           </div>
         </div>
         <div className="badges">
-          <span className={`badge ${answer?.source === 'live' ? 'badge-live' : 'badge-replay'}`} data-testid="source-badge">
+          <span className={`badge ${liveScreen ? 'badge-live' : 'badge-replay'}`} data-testid="source-badge">
             {sourceLabel}
           </span>
           <span className="badge badge-data">SEEDED_FIXTURE (synthetic)</span>

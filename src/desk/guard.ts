@@ -1,30 +1,34 @@
 // Every number on screen must come from a tool. The renderer cannot tell where a resolved value came from,
-// so typed values are caught in the program text: a StatTile whose value is a number literal, a quoted value
-// with digits, or a name bound to one of those, shows a dash instead.
+// so typed values are caught in the program text: a StatTile (top-level or inline) whose value is made only of
+// literals or names bound to literals, and contains a digit, shows a dash instead.
 const NUMBER = String.raw`-?\d[\d_]*(?:\.\d+)?`
 const STRING = String.raw`"(?:[^"\\]|\\.)*"`
 const OPEN_STRING = String.raw`"(?:[^"\\]|\\.)*$`
+const TERM = String.raw`(?:${NUMBER}|${STRING}|${OPEN_STRING}|\w+)`
 const DASH = '"—"'
 
 const literalBinding = new RegExp(String.raw`^\s*(\w+)\s*=\s*(${NUMBER}|${STRING})\s*$`)
-const tileValue = new RegExp(
-  String.raw`^(\s*(\w+)\s*=\s*StatTile\(\s*${STRING}\s*,\s*)(${NUMBER}|${STRING}|${OPEN_STRING}|\w+)(?=\s*(?:[,)]|$))`,
-)
+const statement = /^\s*(\w+)\s*=/
+const tileValue = new RegExp(String.raw`(StatTile\(\s*${STRING}\s*,\s*)(${TERM}(?:\s*\+\s*${TERM})*)(?=\s*(?:[,)]|$))`, 'g')
+const terms = new RegExp(TERM, 'g')
 
-const isTypedLiteral = (value: string) => /^-?\d/.test(value) || (value.startsWith('"') && /\d/.test(value))
+const isLiteral = (term: string) => /^-?\d/.test(term) || term.startsWith('"')
 
 export function hideTypedNumbers(text: string): { text: string; hidden: string[] } {
   const lines = text.split('\n')
   const typedNames = new Set<string>()
   for (const line of lines) {
     const match = literalBinding.exec(line)
-    if (match && isTypedLiteral(match[2]!)) typedNames.add(match[1]!)
+    if (match && /\d/.test(match[2]!)) typedNames.add(match[1]!)
   }
   const hidden: string[] = []
   const guarded = lines.map((line) =>
-    line.replace(tileValue, (whole, head: string, name: string, value: string) => {
-      if (!isTypedLiteral(value) && !typedNames.has(value)) return whole
-      hidden.push(name)
+    line.replace(tileValue, (whole, head: string, value: string) => {
+      const parts = value.match(terms) ?? []
+      const typedOnly = parts.every((part) => isLiteral(part) || typedNames.has(part))
+      const hasDigit = parts.some((part) => (isLiteral(part) && /\d/.test(part)) || typedNames.has(part))
+      if (!typedOnly || !hasDigit) return whole
+      hidden.push(statement.exec(line)?.[1] ?? 'StatTile')
       return head + DASH
     }),
   )

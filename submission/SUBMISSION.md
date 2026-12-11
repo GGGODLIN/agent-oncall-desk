@@ -24,8 +24,8 @@ Developers who keep several AI coding agents running and need a fast "on-call" v
 - A library of 10 components (desk, row, stat tile, session list, session detail, usage bars, filter chips, quota meters, callout, action button) generates the model's system prompt with `library.prompt()`.
 - The model answers in OpenUI Lang. It writes the wiring, not the data: `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})`, `$groupBy` variables and `@First`/`@Count` built-ins.
 - The `Renderer` streams the screen as it arrives and calls the tools through its `toolProvider`. Clicking a row, switching a chip or pressing Snooze runs a Query or Mutation without another model call.
-- Numbers come from the tools: a number the model types into a stat tile is replaced with "—" before drawing, and Snooze / Mark handled only run from a button click.
-- Honest labels: `LIVE · <model>` only on screens a live model produced, `DETERMINISTIC_REPLAY` when a recorded answer is replayed (the app runs with no key), and `SEEDED_FIXTURE (synthetic)` because every session and quota number is made up.
+- Numbers come from the tools: a stat tile whose value the model typed in (a number, quoted digits, or quoted pieces joined together) shows "—" instead, and Snooze / Mark handled only run from a button click.
+- Honest labels: `LIVE · <model>` only once a live model has sent the screen, `DETERMINISTIC_REPLAY` when a recorded answer is replayed (the app runs with no key), and `SEEDED_FIXTURE (synthetic)` because every session and quota number is made up.
 
 ## Screenshots
 
@@ -42,8 +42,8 @@ Quota windows sorted riskiest first, with the tightest one called out.
 
 All code was written during the contest window (first commit 2026-12-11). Data shapes and the idea come from the author's earlier private project; that boundary is stated in the README.
 
-## X post draft (posted from the author's account)
+## X post draft (posted from the author's account, under 280 characters)
 
-> Built Agent On-Call Desk for #BurnTheChat with @openuidev: ask "who's waiting on me?" or "where did my quota go?" and the model streams the screen that answers it. OpenUI Lang wires Query/Mutation tools, so clicks and filters never re-ask the model.
-> Repo: https://github.com/GGGODLIN/agent-oncall-desk
-> Demo: <YouTube link>
+> Agent On-Call Desk for #BurnTheChat: ask "who's waiting on me?" and @openuidev streams the screen that answers it. Clicks and filters run Query/Mutation tools, never another model call.
+> https://github.com/GGGODLIN/agent-oncall-desk
+> <YouTube link>

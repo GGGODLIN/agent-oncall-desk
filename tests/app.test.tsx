@@ -116,6 +116,18 @@ describe('App shell', () => {
     expect(screen.getByTestId('source-badge').textContent).toBe('LIVE · demo-model')
   })
 
+  test('LIVE appears only once the live model has sent part of the screen', async () => {
+    const stream = controlledStream()
+    mockServer({ live: true, model: 'demo-model' }, () => stream.response)
+    render(<App replayDelayMs={0} />)
+    fireEvent.click(await preset(/hit a limit/i))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/chat')).toBe(true))
+    expect(screen.getByTestId('source-badge').textContent).toBe('CONNECTED · demo-model')
+    await act(async () => { stream.push('root = Desk("Quota risk", [])\n') })
+    await waitFor(() => expect(screen.getByTestId('source-badge').textContent).toBe('LIVE · demo-model'))
+    await act(async () => { stream.finish() })
+  })
+
   test('late chunks from an abandoned answer never overwrite the newer screen', async () => {
     const first = controlledStream()
     let calls = 0
