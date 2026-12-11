@@ -63,7 +63,7 @@ const StatTile = defineComponent({
   component: ({ props }) => (
     <article className={`stat tone-${props.tone ?? 'neutral'}`} aria-label={text(props.label)}>
       <span className="stat-label">{text(props.label)}</span>
-      <strong className="stat-value">{typeof props.value === 'number' ? formatTokensOrCount(props.value) : text(props.value)}</strong>
+      <strong className="stat-value">{typeof props.value === 'number' ? formatTokensOrCount(props.value) : text(props.value, '—') || '—'}</strong>
       {props.hint ? <span className="stat-hint">{text(props.hint)}</span> : null}
     </article>
   ),

@@ -48,6 +48,11 @@ export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW)): DeskToo
     const until = new Date(now.getTime() + span * 60_000).toISOString()
     return orThrow(tools.snooze_session({ id, until }))
   }
+  // Models pick "the tightest window" unreliably when they have to sort; hand rows over riskiest first.
+  wrapped.quota_status = async () => {
+    const rows = (await orThrow(tools.quota_status({}))) as { utilization: number }[]
+    return [...rows].sort((a, b) => b.utilization - a.utilization)
+  }
   return wrapped
 }
 
@@ -88,7 +93,8 @@ export const deskToolSpecs = [
   },
   {
     name: 'quota_status',
-    description: 'Quota windows as an array of rows {tool, window ("5h" | "7d"), utilization (percent 0-100), resetInMinutes, resetsAt}.',
+    description:
+      'Quota windows as an array of rows {tool, window ("5h" | "7d"), utilization (percent 0-100), resetInMinutes, resetsAt}, sorted riskiest first: @First(rows) is the tightest window.',
     inputSchema: object({}),
     outputSchema: { type: 'array' },
     annotations: { readOnlyHint: true },

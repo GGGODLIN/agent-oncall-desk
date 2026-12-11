@@ -43,7 +43,7 @@ export const systemPrompt = deskLibrary.prompt({
     'Always start with root = Desk(...). Keep screens focused: two to five components.',
     'For waiting sessions use SessionList bound to $selected plus a SessionDetail fed by get_session with {id: $selected}, with snooze and mark-handled buttons that rerun the list.',
     'For usage use usage_breakdown with ChipGroup filters bound to $variables and UsageBars over usage.buckets. groupBy accepts only "model" or "tool"; the agent filter accepts "all", "claude-code", "codex" or "pi". Query defaults must be empty (no placeholder rows).',
-    'For limits use quota_status with QuotaMeters, and a Callout that names the tightest window using values from the Query.',
+    'For limits use quota_status with QuotaMeters, and a Callout that names the tightest window using values from the Query. quota_status rows already come riskiest first, so the tightest window is @First(quota); do not filter or re-sort it.',
     'Output only OpenUI Lang. No prose, no code fences.',
   ],
 })

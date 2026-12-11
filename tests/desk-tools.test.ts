@@ -12,6 +12,15 @@ describe('desk tool adapter (what the Renderer calls)', () => {
     expect(sessions.every((session) => session.status === 'waiting')).toBe(true)
   })
 
+  // A live answer once named the wrong "tightest" window; handing rows over pre-sorted removes the model's sort step.
+  test('quota windows come riskiest first, so the first row is the tightest window', async () => {
+    const rows = (await createDeskTools().quota_status!({})) as { tool: string; window: string; utilization: number }[]
+    expect(rows.length).toBeGreaterThan(1)
+    const max = Math.max(...rows.map((row) => row.utilization))
+    expect(rows[0]!.utilization).toBe(max)
+    for (let i = 1; i < rows.length; i++) expect(rows[i - 1]!.utilization).toBeGreaterThanOrEqual(rows[i]!.utilization)
+  })
+
   test('treats "all", empty and null filters as no filter', async () => {
     const tools = createDeskTools()
     const everything = (await tools.list_sessions!({})) as unknown[]

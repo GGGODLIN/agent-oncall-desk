@@ -79,6 +79,12 @@ describe('preset screens rendered from recorded answers', () => {
     expect(`waiting = ${waiting[0]!.title}`.includes(waiting[0]!.title)).toBe(true)
   })
 
+  test('a stat tile whose value did not resolve shows a dash instead of a blank', async () => {
+    renderAnswer('root = Desk("Usage", [tile])\ntile = StatTile("Tokens used", missing.total, "last 7 days")')
+    const tile = await screen.findByLabelText('Tokens used')
+    expect(tile.querySelector('.stat-value')?.textContent).toBe('—')
+  })
+
   test.each(Object.keys(recordings))('recording %s parses with zero errors whole and in random chunks', (id) => {
     const text = recordings[id as keyof typeof recordings]
     expect(parser().parse(text).meta.errors).toEqual([])
