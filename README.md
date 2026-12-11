@@ -34,7 +34,7 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints. With no model configured the app starts in replay mode: the three preset questions play back recorded model answers (badge `DETERMINISTIC_REPLAY`), and everything you click still runs against the synthetic data. The recordings are real outputs of the demo model, picked from a few runs of `scripts/record-replays.mts` for completeness (for example, the usage answer that included a total and filter chips); live answers vary from run to run.
+Open the URL Vite prints. With no model configured the app starts in replay mode: the three preset questions play back recorded model answers (badge `DETERMINISTIC_REPLAY`), and everything you click still runs against the synthetic data. The recordings are real outputs of the demo model, picked from a few runs of `scripts/record-replays.mts` for completeness (for example, the usage answer that opens grouped by model with a total and filter chips); live answers vary from run to run.
 
 ### Live mode
 
