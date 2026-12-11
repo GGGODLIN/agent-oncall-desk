@@ -60,6 +60,8 @@ export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW)): DeskToo
 }
 
 const str = (description: string) => ({ type: 'string', description })
+// The adapter drops these values (cleanArgs), so the contract the model reads must say so.
+const filter = (description: string) => str(`${description}; omit it, or pass "all", "" or null, for no filter`)
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required })
 
 export const deskToolSpecs = [
@@ -68,9 +70,9 @@ export const deskToolSpecs = [
     description:
       'Agent sessions as an array of rows {id, tool, project, title, status, waitingReason, waitingMinutes}, sorted by waitingMinutes descending.',
     inputSchema: object({
-      status: str('"waiting" | "running" | "done" | "snoozed" | "handled"'),
-      tool: str('"claude-code" | "codex" | "pi"'),
-      project: str('project name'),
+      status: filter('"waiting" | "running" | "done" | "snoozed" | "handled"'),
+      tool: filter('"claude-code" | "codex" | "pi"'),
+      project: filter('project name'),
     }),
     outputSchema: { type: 'array' },
     annotations: { readOnlyHint: true },
@@ -90,9 +92,9 @@ export const deskToolSpecs = [
     inputSchema: object(
       {
         groupBy: str('"model" | "tool"'),
-        tool: str('"claude-code" | "codex" | "pi"'),
-        model: str('model key from a previous usage_breakdown by model'),
-        project: str('project name'),
+        tool: filter('"claude-code" | "codex" | "pi"'),
+        model: filter('model key from a previous usage_breakdown by model'),
+        project: filter('project name'),
         from: str('YYYY-MM-DD, inclusive; give both from and to or neither (default: last 7 days)'),
         to: str('YYYY-MM-DD, inclusive'),
       },
