@@ -86,9 +86,17 @@ describe('App shell', () => {
     fireEvent.click(await preset(/hit a limit/i))
     const banner = await screen.findByRole('alert')
     expect(banner.textContent).toContain('Model request failed.')
+    expect(screen.getByTestId('source-badge').textContent).toBe('CONNECTED · demo-model')
     fireEvent.click(screen.getByRole('button', { name: /use replay/i }))
     expect((await screen.findAllByRole('meter')).length).toBeGreaterThan(0)
     expect(screen.getByTestId('source-badge').textContent).toBe('DETERMINISTIC_REPLAY')
+  })
+
+  test('before any live answer the badge names the connected model without claiming LIVE', async () => {
+    mockServer({ live: true, model: 'demo-model' })
+    render(<App replayDelayMs={0} />)
+    await waitFor(() => expect((screen.getByRole('button', { name: /waiting on me/i }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.getByTestId('source-badge').textContent).toBe('CONNECTED · demo-model')
   })
 
   test('asking is disabled until the app knows whether a live model is configured', async () => {

@@ -77,6 +77,13 @@ test('config shows the display label instead of the model id, while chat still c
   expect(sentModel).toBe('gateway/route-alias-1')
 })
 
+test('a display label that contains the key is never sent to the browser', async () => {
+  const response = await createApp({ baseUrl, apiKey, model, modelLabel: `label-${apiKey}` }).request('/api/config')
+  const body = await response.text()
+  expectNoKey(response, body)
+  expect(JSON.parse(body)).toEqual({ live: true, model })
+})
+
 test('a blank display label falls back to the model id', async () => {
   const config = await (await createApp({ baseUrl, apiKey, model, modelLabel: '  ' }).request('/api/config')).json()
   expect(config).toEqual({ live: true, model })

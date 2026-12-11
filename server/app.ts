@@ -81,7 +81,8 @@ export function createApp({
   const live = Boolean(baseUrl && model && (!apiKey || !model.includes(apiKey)))
 
   // The badge may show a public name when the configured id is a private gateway route.
-  const shownModel = modelLabel?.trim() ? modelLabel.trim() : model
+  const label = modelLabel?.trim()
+  const shownModel = label && !(apiKey && label.includes(apiKey)) ? label : model
 
   app.get('/api/config', (c) => c.json({ live, model: live ? shownModel : null }))
 

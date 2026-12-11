@@ -22,7 +22,7 @@ Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, A
 1. **A purpose-built component library** ([src/desk/library.tsx](src/desk/library.tsx)): `Desk`, `Row`, `StatTile`, `SessionList`, `SessionDetail`, `UsageBars`, `ChipGroup`, `QuotaMeters`, `Callout`, `ActionButton`, defined with `defineComponent` and Zod. `library.prompt()` turns them, plus the tool specs and two example programs, into the system prompt ([src/desk/prompt.ts](src/desk/prompt.ts)).
 2. **The model writes the wiring, not the data.** It answers in OpenUI Lang with `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})` and `$variables`. The OpenUI runtime calls the tools through the Renderer's `toolProvider` ([src/desk/tools.ts](src/desk/tools.ts)); clicks, chips and mutations run without another model call. Snooze and mark handled only run from a button click, so a model that writes them as a `Query` gets an error instead of changing a session.
 3. **Streaming render.** The answer is drawn while it streams; buttons stay disabled until it finishes.
-4. **Honest labels.** The top-right badges say where the screen came from: `LIVE · <model>` when a model produced it, `DETERMINISTIC_REPLAY` when a recorded answer is replayed, and `SEEDED_FIXTURE (synthetic)` because every session, quota and token count here is made up.
+4. **Honest labels.** The top-right badges say where the screen came from: `LIVE · <model>` when a model produced it (before the first answer it reads `CONNECTED · <model>`), `DETERMINISTIC_REPLAY` when a recorded answer is replayed, and `SEEDED_FIXTURE (synthetic)` because every session, quota and token count here is made up.
 5. **Failures stay contained.** A line the library cannot draw is skipped with a small notice; a failing tool shows "Couldn't load <tool>" with **Try again** while the rest of the screen stays usable; if the model does not answer, a banner offers a one-click switch to replay.
 
 ## Run it
@@ -44,7 +44,7 @@ Any OpenAI-compatible chat completions endpoint works. Set the variables listed 
 export OPENAI_BASE_URL=https://api.openai.com/v1   # or any compatible endpoint
 export OPENAI_API_KEY=sk-...                        # stays on the server, never sent to the browser
 export OPENUI_MODEL=your-model-id                   # any chat model that streams
-export OPENUI_MODEL_LABEL=...                       # optional: name shown in the LIVE badge
+export OPENUI_MODEL_LABEL=...                       # optional: name shown in the badge
 npm run server   # http://127.0.0.1:8790, proxied by Vite under /api
 npm run dev
 ```
