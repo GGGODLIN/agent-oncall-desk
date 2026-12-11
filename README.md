@@ -64,7 +64,7 @@ The data store is checked with property-based tests (usage totals add up for any
 
 ## Known limitations
 
-- The renderer does not enforce that numbers come from tools. The prompt, the tool specs and the examples steer the model to `Query` results, and the tests check the recorded answers, but a live model could still type a number into a `StatTile`.
+- Typed numbers are blocked only in `StatTile` values: before drawing, the app replaces a number the model typed into a tile (directly, as quoted text, or through a variable) with "—" and says so ([src/desk/guard.ts](src/desk/guard.ts)). Digits the model writes inside callout or label text are not checked.
 - Model wording can disagree with the data around it (for example a tile saying "no window over 80%" next to a 92% window); the meters and numbers themselves come from the tools.
 - The SSE reader expects LF or CRLF line endings, which OpenAI-compatible servers use; bare CR is not supported.
 

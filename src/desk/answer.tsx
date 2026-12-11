@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Renderer, useRendererQuery, type OpenUIError } from '@openuidev/react-lang'
+import { hideTypedNumbers } from './guard'
 import { deskLibrary } from './library'
 import type { DeskToolProvider } from './tools'
 
@@ -24,8 +25,9 @@ export function DeskAnswer({ response, isStreaming, tools }: { response: string;
   const [issues, setIssues] = useState<OpenUIError[]>([])
   const drawingIssues = issues.filter(isDrawingIssue)
   const actionFailures = issues.filter(isActionFailure)
+  const guarded = useMemo(() => hideTypedNumbers(response), [response])
   return (
-    <Renderer.Root response={response} library={deskLibrary} toolProvider={tools} isStreaming={isStreaming} onError={setIssues}>
+    <Renderer.Root response={guarded.text} library={deskLibrary} toolProvider={tools} isStreaming={isStreaming} onError={setIssues}>
       <Renderer.QueryError>
         <QueryProblem />
       </Renderer.QueryError>
@@ -36,6 +38,11 @@ export function DeskAnswer({ response, isStreaming, tools }: { response: string;
             Couldn’t {[...new Set(actionFailures.map((error) => error.toolName ?? 'run that action'))].join(', ')}. {actionFailures[0]?.message ?? ''}
           </span>
         </div>
+      ) : null}
+      {!isStreaming && guarded.hidden.length > 0 ? (
+        <p className="draw-notice" role="status">
+          A number the model typed in was hidden ({guarded.hidden.length} {guarded.hidden.length === 1 ? 'tile' : 'tiles'}); numbers on this desk come from the tools.
+        </p>
       ) : null}
       {!isStreaming && drawingIssues.length > 0 ? (
         <p className="draw-notice" role="status">
