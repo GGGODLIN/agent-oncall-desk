@@ -38,5 +38,6 @@ for (const preset of presets) {
   const result = parser.parse(answer)
   const errors = result.meta.errors
   console.log(JSON.stringify({ preset: preset.id, chars: answer.length, errors: errors.map((e) => `${e.code}: ${e.message}`) }))
-  if (errors.length === 0) writeFileSync(new URL(`../src/replays/${preset.id}.oui`, import.meta.url), `${answer}\n`)
+  // An empty answer parses without errors but would wipe the recording.
+  if (errors.length === 0 && answer.length > 0) writeFileSync(new URL(`../src/replays/${preset.id}.oui`, import.meta.url), `${answer}\n`)
 }

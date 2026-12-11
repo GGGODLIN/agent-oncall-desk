@@ -24,8 +24,8 @@ Developers who keep several AI coding agents running and need a fast "on-call" v
 - A library of 10 components (desk, row, stat tile, session list, session detail, usage bars, filter chips, quota meters, callout, action button) generates the model's system prompt with `library.prompt()`.
 - The model answers in OpenUI Lang. It writes the wiring, not the data: `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})`, `$groupBy` variables and `@First`/`@Count` built-ins.
 - The `Renderer` streams the screen as it arrives and calls the tools through its `toolProvider`. Clicking a row, switching a chip or pressing Snooze runs a Query or Mutation without another model call.
-- Numbers come from the tools: a stat tile whose value the model typed in (a number, quoted digits, or quoted pieces joined together) shows "—" instead, and Snooze / Mark handled only run from a button click.
-- Honest labels: `LIVE · <model>` only once a live model has sent the screen, `DETERMINISTIC_REPLAY` when a recorded answer is replayed (the app runs with no key), and `SEEDED_FIXTURE (synthetic)` because every session and quota number is made up.
+- Numbers come from the tools: the prompt and tool specs steer the model to `Query` results, a simple check shows "—" when a stat tile's value is written straight in as a number or quoted digits, and Snooze / Mark handled only run from a button click.
+- Honest labels: `LIVE · <model>` once text from a live model has arrived, `DETERMINISTIC_REPLAY` when a recorded answer is replayed (the app runs with no key), and `SEEDED_FIXTURE (synthetic)` because every session and quota number is made up.
 
 ## Screenshots
 
