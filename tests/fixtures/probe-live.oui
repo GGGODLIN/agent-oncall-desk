@@ -1,0 +1,4 @@
+root = Screen([running, queue, limit])
+running = StatTile("Running now", 12, "Agents with an active session")
+queue = StatTile("Queued", 4, "Sessions waiting for a slot")
+limit = StatTile("Max capacity", 16, "Total agent slots available")
