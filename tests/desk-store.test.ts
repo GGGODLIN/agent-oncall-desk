@@ -23,20 +23,11 @@ const session = {
 const zero = { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
 
 describe('Concrete capability examples', () => {
-  test('describes each Renderer tool with its query or mutation kind and arguments', () => {
-    const { tools, toolDescriptors } = createDeskStore() satisfies { tools: RendererProps['toolProvider'] }
-    expect(Object.keys(tools)).toEqual(toolDescriptors.map(descriptor => descriptor.name))
-    const expected = [
-      ['list_sessions', 'query', 'status'],
-      ['get_session', 'query', 'id'],
-      ['usage_breakdown', 'query', 'groupBy'],
-      ['quota_status', 'query', 'tool'],
-      ['snooze_session', 'mutation', 'until'],
-      ['mark_handled', 'mutation', 'id'],
-    ] as const
-    expect(toolDescriptors).toEqual(expected.map(([name, kind, argument]) => expect.objectContaining({
-      name, kind, description: expect.stringMatching(/^[^\n]+$/), arguments: expect.stringContaining(argument),
-    })))
+  test('exposes a tool map the Renderer accepts as its toolProvider', () => {
+    const { tools } = createDeskStore() satisfies { tools: RendererProps['toolProvider'] }
+    expect(Object.keys(tools).sort()).toEqual(
+      ['get_session', 'list_sessions', 'mark_handled', 'quota_status', 'snooze_session', 'usage_breakdown'],
+    )
   })
 
   test('lists waiting sessions by wait duration, then id, and opens their details', async () => {
@@ -82,10 +73,10 @@ describe('Concrete capability examples', () => {
 
   test('gives synthetic quota utilization and reset times relative to the injected clock', async () => {
     const { tools } = createDeskStore({ now: new Date('2027-01-02T12:00:00Z') })
-    expect(await tools.quota_status({ tool: 'codex' })).toEqual([
+    expect(await tools.quota_status({})).toEqual(expect.arrayContaining([
       { tool: 'codex', window: '5h', utilization: 71, resetsAt: '2027-01-02T13:25:00.000Z', resetInMinutes: 85 },
       { tool: 'codex', window: '7d', utilization: 92, resetsAt: '2027-01-04T00:00:00.000Z', resetInMinutes: 2160 },
-    ])
+    ]))
   })
 
   test('returns typed not-found from every tool that takes a session id', async () => {
@@ -107,7 +98,7 @@ describe('Concrete capability examples', () => {
     expect(await tools.usage_breakdown({ from: '2026-12-19', to: '2026-12-18', groupBy: 'model' })).toEqual(invalidArgs)
     expect(await tools.usage_breakdown({ from: '2026-12-18', groupBy: 'model' })).toEqual(invalidArgs)
     expect(await tools.usage_breakdown({ from: '2026-02-30', to: '2026-03-01', groupBy: 'tool' })).toEqual(invalidArgs)
-    expect(await tools.quota_status({ tool: 'unlisted' })).toEqual(invalidArgs)
+    expect(await tools.quota_status({ tool: 'codex' })).toEqual(invalidArgs)
     expect(await tools.snooze_session({ id: session.id, until: 'tomorrow' })).toEqual(invalidArgs)
     expect(await tools.snooze_session({ id: session.id, until: '2026-12-18T09:00:00Z' })).toEqual(invalidArgs)
     expect(await tools.mark_handled({ id: session.id, status: 'done' })).toEqual(invalidArgs)

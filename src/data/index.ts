@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
   createSeedQuotas, createSeedSessions, createSeedUsageEvents, seedUsageDates,
-  DEFAULT_DESK_NOW, PROJECTS, STATUSES, TOOLS,
+  DEFAULT_DESK_NOW, STATUSES, TOOLS,
   type DeskSession, type UsageEvent,
 } from './seed'
 
@@ -14,16 +14,6 @@ export interface DeskStoreOptions {
   now?: Date
 }
 
-export type DeskStore = ReturnType<typeof createDeskStore>
-export type DeskToolName = keyof DeskStore['tools']
-
-export interface ToolDescriptor {
-  name: DeskToolName
-  kind: 'query' | 'mutation'
-  description: string
-  arguments: string
-}
-
 export interface InvalidArgsError {
   ok: false
   error: { code: 'invalid_args'; message: string; issues: { path: string; message: string }[] }
@@ -33,8 +23,6 @@ export interface SessionNotFoundError {
   ok: false
   error: { code: 'not_found'; message: string; id: string }
 }
-
-export type DeskToolError = InvalidArgsError | SessionNotFoundError
 
 export interface UsageTotals {
   inputTokens: number
@@ -52,18 +40,17 @@ export interface UsageBreakdown {
   total: UsageTotals
 }
 
-const label = z.string().trim().min(1)
 const toolFilter = z.enum(TOOLS).optional()
-const projectFilter = label.optional()
+const projectFilter = z.string().optional()
 const sessionFilters = z.strictObject({ status: z.enum(STATUSES).optional(), tool: toolFilter, project: projectFilter })
-const sessionId = z.strictObject({ id: label })
-const quotaFilters = z.strictObject({ tool: toolFilter })
+const sessionId = z.strictObject({ id: z.string() })
+const noArgs = z.strictObject({})
 const usageFilters = z.strictObject({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   groupBy: z.enum(['model', 'tool']),
   tool: toolFilter,
-  model: label.optional(),
+  model: z.string().optional(),
   project: projectFilter,
 }).refine(({ from, to }) => (from === undefined) === (to === undefined), {
   path: ['to'], message: 'Provide both from and to, or omit both',
@@ -159,9 +146,7 @@ export function createDeskStore({ now = new Date(DEFAULT_DESK_NOW) }: DeskStoreO
       return session === undefined ? notFound(id) : copySession(session)
     }),
     usage_breakdown: validatedTool(usageFilters, filters => summarizeUsage(usageEvents, filters)),
-    quota_status: validatedTool(quotaFilters, ({ tool }) => quotaWindows
-      .filter(window => tool === undefined || window.tool === tool)
-      .map(window => ({ ...window }))),
+    quota_status: validatedTool(noArgs, () => quotaWindows.map(window => ({ ...window }))),
     snooze_session: validatedTool(snoozeArgs, ({ id, until }) => updateSession(id, {
       status: 'snoozed', snoozedUntil: new Date(until).toISOString(), handledAt: null,
     })),
@@ -170,33 +155,5 @@ export function createDeskStore({ now = new Date(DEFAULT_DESK_NOW) }: DeskStoreO
     })),
   } satisfies ToolProvider
 
-  const toolDescriptors: ToolDescriptor[] = [
-    {
-      name: 'list_sessions', kind: 'query', description: 'Return session rows sorted by waitingMinutes descending, then id.',
-      arguments: `Optional exact filters: status (${STATUSES.join(', ')}), tool (${TOOLS.join(', ')}), project (${PROJECTS.join(', ')}).`,
-    },
-    {
-      name: 'get_session', kind: 'query', description: 'Return a session with its waiting reason, timestamps and recentEvents.',
-      arguments: 'Required: id (a session id from list_sessions).',
-    },
-    {
-      name: 'usage_breakdown', kind: 'query',
-      description: 'Return buckets keyed by model or tool and totals for inputTokens, outputTokens and totalTokens.',
-      arguments: `Required: groupBy (model or tool). Optional: from and to (inclusive UTC YYYY-MM-DD dates, both or neither, default ${dates[0]} through ${dates[6]}), tool, model, project. Known groups matching tool/model filters have zero values when no events match.`,
-    },
-    {
-      name: 'quota_status', kind: 'query', description: 'Return synthetic quota windows with utilization percent and reset times.',
-      arguments: `Optional: tool (${TOOLS.join(', ')}).`,
-    },
-    {
-      name: 'snooze_session', kind: 'mutation', description: 'Set a session to snoozed and remove it from the waiting list.',
-      arguments: `Required: id (session id), until (ISO 8601 timestamp with timezone, after ${referenceIso}).`,
-    },
-    {
-      name: 'mark_handled', kind: 'mutation', description: 'Set a session to handled and remove it from the waiting list.',
-      arguments: 'Required: id (session id).',
-    },
-  ]
-
-  return { tools, toolDescriptors }
+  return { tools }
 }
