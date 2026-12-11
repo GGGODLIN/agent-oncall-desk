@@ -1,0 +1,72 @@
+# Agent On-Call Desk
+
+Ask about your AI coding agents and get the screen that answers it. When you run several agents at once (Claude Code, Codex, pi), the questions are always the same: who is stuck waiting for me, where did this week's quota go, is anything about to hit a limit. A fixed dashboard buries the answer; a chat reply is a wall of text you cannot click. Here a model picks the right screen for each question with [OpenUI](https://www.openui.com/), and every number on it comes from your data.
+
+Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, Application track.
+
+![Sessions waiting on you, with the detail of the selected one](docs/waiting.jpg)
+
+| Where did my quota go? | Is anything about to hit a limit? |
+| --- | --- |
+| ![Usage by model with filter chips](docs/usage.jpg) | ![Quota meters, riskiest first](docs/limits.jpg) |
+
+## What it does
+
+- **Which sessions are waiting on me?** A list of waiting sessions, longest wait first. Click one to see why it is waiting and its last events; **Snooze 30m** or **Mark handled** and the list updates in place.
+- **Where did my quota go this week?** Token usage by model or by agent, with filter chips that regroup the chart without asking the model again.
+- **Is anything about to hit a limit?** Quota windows sorted by risk, with a callout naming the tightest one and when it resets.
+- Ask anything else in the box ("Which codex sessions are still running?", "Show me token usage for the pi agent only") and the model composes a screen from the same parts.
+
+## How OpenUI is used
+
+1. **A purpose-built component library** ([src/desk/library.tsx](src/desk/library.tsx)): `Desk`, `Row`, `StatTile`, `SessionList`, `SessionDetail`, `UsageBars`, `ChipGroup`, `QuotaMeters`, `Callout`, `ActionButton`, defined with `defineComponent` and Zod. `library.prompt()` turns them, plus the tool specs and two example programs, into the system prompt ([src/desk/prompt.ts](src/desk/prompt.ts)).
+2. **The model writes the wiring, not the data.** It answers in OpenUI Lang with `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})` and `$variables`. The OpenUI runtime calls the tools through the Renderer's `toolProvider` ([src/desk/tools.ts](src/desk/tools.ts)); clicks, chips and mutations run without another model call.
+3. **Streaming render.** The answer is drawn while it streams; buttons stay disabled until it finishes.
+4. **Honest labels.** The top-right badges say where the screen came from: `LIVE · <model>` when a model produced it, `DETERMINISTIC_REPLAY` when a recorded answer is replayed, and `SEEDED_FIXTURE (synthetic)` because every session, quota and token count here is made up.
+5. **Failures stay contained.** A line the library cannot draw is skipped with a small notice; a failing tool shows "Couldn't load <tool>" with **Try again** while the rest of the screen stays usable; if the model does not answer, a banner offers a one-click switch to replay.
+
+## Run it
+
+Requires Node.js 20 or later.
+
+```sh
+npm install
+npm run dev
+```
+
+Open the URL Vite prints. With no model configured the app starts in replay mode: the three preset questions play back recorded model answers (badge `DETERMINISTIC_REPLAY`), and everything you click still runs against the synthetic data.
+
+### Live mode
+
+Any OpenAI-compatible chat completions endpoint works. Set the three variables listed in `.env.example` in your shell and run the small server next to Vite:
+
+```sh
+export OPENAI_BASE_URL=https://api.openai.com/v1   # or any compatible endpoint
+export OPENAI_API_KEY=sk-...                        # stays on the server, never sent to the browser
+export OPENUI_MODEL=your-model-id                   # any chat model that streams
+npm run server   # http://127.0.0.1:8790, proxied by Vite under /api
+npm run dev
+```
+
+The server streams the completion back as server-sent events, caps each answer at 2,000 output tokens, and gives up after 30 seconds with an explicit error. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway; it answers in about a second.
+
+To re-record the replay answers with your model: `OPENAI_BASE_URL=... OPENUI_MODEL=... npx tsx scripts/record-replays.mts`.
+
+### Tests
+
+```sh
+npm test          # Vitest: store properties, tool adapter, recorded screens, interactions, app shell
+npm run typecheck
+```
+
+The data store is checked with property-based tests (usage totals add up for any range and filter, snooze and mark handled are idempotent, list filters never miss or add a session).
+
+## Provenance
+
+The idea and the data shapes (sessions, quota windows, usage) come from the author's earlier private project agent-deck, a read-only local dashboard for coding agents (first commit 2026-05-30, before the buildathon opened). That project did not use OpenUI. Every file in this repository was written during the buildathon window, starting 2026-12-11; see the git history. All data shown is synthetic.
+
+AI coding assistance was used to build this project.
+
+## License
+
+[MIT](LICENSE)
