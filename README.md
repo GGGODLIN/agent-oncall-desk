@@ -20,7 +20,7 @@ Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, A
 ## How OpenUI is used
 
 1. **A purpose-built component library** ([src/desk/library.tsx](src/desk/library.tsx)): `Desk`, `Row`, `StatTile`, `SessionList`, `SessionDetail`, `UsageBars`, `ChipGroup`, `QuotaMeters`, `Callout`, `ActionButton`, defined with `defineComponent` and Zod. `library.prompt()` turns them, plus the tool specs and two example programs, into the system prompt ([src/desk/prompt.ts](src/desk/prompt.ts)).
-2. **The model writes the wiring, not the data.** It answers in OpenUI Lang with `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})` and `$variables`. The OpenUI runtime calls the tools through the Renderer's `toolProvider` ([src/desk/tools.ts](src/desk/tools.ts)); clicks, chips and mutations run without another model call.
+2. **The model writes the wiring, not the data.** It answers in OpenUI Lang with `Query("list_sessions", {status: "waiting"}, [])`, `Mutation("snooze_session", {id: $selected, minutes: 30})` and `$variables`. The OpenUI runtime calls the tools through the Renderer's `toolProvider` ([src/desk/tools.ts](src/desk/tools.ts)); clicks, chips and mutations run without another model call. Snooze and mark handled only run from a button click, so a model that writes them as a `Query` gets an error instead of changing a session.
 3. **Streaming render.** The answer is drawn while it streams; buttons stay disabled until it finishes.
 4. **Honest labels.** The top-right badges say where the screen came from: `LIVE · <model>` when a model produced it, `DETERMINISTIC_REPLAY` when a recorded answer is replayed, and `SEEDED_FIXTURE (synthetic)` because every session, quota and token count here is made up.
 5. **Failures stay contained.** A line the library cannot draw is skipped with a small notice; a failing tool shows "Couldn't load <tool>" with **Try again** while the rest of the screen stays usable; if the model does not answer, a banner offers a one-click switch to replay.
@@ -65,7 +65,6 @@ The data store is checked with property-based tests (usage totals add up for any
 ## Known limitations
 
 - The renderer does not enforce that numbers come from tools. The prompt, the tool specs and the examples steer the model to `Query` results, and the tests check the recorded answers, but a live model could still type a number into a `StatTile`.
-- The OpenUI runtime calls queries and mutations through the same tool map, so a model that wrote `Query("mark_handled", …)` would change a session on load. Not seen in testing; the data is synthetic and a reload resets it.
 - Model wording can disagree with the data around it (for example a tile saying "no window over 80%" next to a 92% window); the meters and numbers themselves come from the tools.
 - The SSE reader expects LF or CRLF line endings, which OpenAI-compatible servers use; bare CR is not supported.
 

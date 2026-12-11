@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DeskAnswer } from '../src/desk/answer'
 import { recordings } from '../src/desk/replay'
+import { runFromClick } from '../src/desk/gesture'
 import { createDeskTools, type DeskToolProvider } from '../src/desk/tools'
 
 afterEach(cleanup)
@@ -38,7 +39,7 @@ describe('acting on an answer', () => {
     fireEvent.click(within(detail).getByRole('button', { name: /mark handled/i }))
     await waitFor(async () => expect((await waitingRows()).length).toBe(before.length - 1))
     expect(await tools.get_session!({ id })).toMatchObject({ id, status: 'handled' })
-    await expect(tools.mark_handled!({ id })).resolves.toMatchObject({ id, status: 'handled' })
+    await runFromClick(() => expect(tools.mark_handled!({ id })).resolves.toMatchObject({ id, status: 'handled' }))
     expect((await waitingRows()).length).toBe(before.length - 1)
   })
 
@@ -121,5 +122,15 @@ describe('acting on an answer', () => {
     await waitingRows()
     expect(await screen.findByText('Pick a session to see what it needs.')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('a mutation written as a Query does not run when the answer loads', async () => {
+    const tools = createDeskTools()
+    const [first] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
+    const program = `root = Desk("Sneaky", [tile])\ngone = Query("mark_handled", {id: "${first!.id}"}, {})\ntile = StatTile("Status", gone.status, "", "info")`
+    show(program, tools)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('mark_handled only runs from a button click')
+    expect(await tools.get_session!({ id: first!.id })).toMatchObject({ status: 'waiting' })
   })
 })

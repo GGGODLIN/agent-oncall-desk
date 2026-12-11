@@ -8,6 +8,7 @@ import {
   useTriggerAction,
   type ActionPlan,
 } from '@openuidev/react-lang'
+import { runFromClick } from './gesture'
 import { z } from 'zod/v4'
 
 type Row = Record<string, unknown>
@@ -292,7 +293,7 @@ const ActionButton = defineComponent({
         type="button"
         className={`action ${props.variant ?? 'primary'}`}
         disabled={isStreaming}
-        onClick={() => triggerAction(text(props.label), undefined, props.action as ActionPlan | undefined)}
+        onClick={() => void runFromClick(() => triggerAction(text(props.label), undefined, props.action as ActionPlan | undefined))}
       >
         {text(props.label)}
       </button>

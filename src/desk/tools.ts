@@ -1,4 +1,5 @@
 import { createDeskStore, DEFAULT_DESK_NOW } from '../data'
+import { clickInProgress } from './gesture'
 
 export type DeskToolProvider = Record<string, (args: Record<string, unknown>) => Promise<unknown>>
 
@@ -28,7 +29,9 @@ async function orThrow(result: Promise<unknown>) {
   return value
 }
 
-export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW)): DeskToolProvider {
+type DeskToolOptions = { isUserAction?: () => boolean }
+
+export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW), { isUserAction = clickInProgress }: DeskToolOptions = {}): DeskToolProvider {
   const { tools } = createDeskStore({ now })
   const wrapped: DeskToolProvider = {}
   for (const [name, run] of Object.entries(tools)) {
@@ -56,8 +59,17 @@ export function createDeskTools(now: Date = new Date(DEFAULT_DESK_NOW)): DeskToo
     const rows = (await orThrow(tools.quota_status({}))) as { utilization: number }[]
     return [...rows].sort((a, b) => b.utilization - a.utilization)
   }
+  for (const name of MUTATION_TOOLS) {
+    const run = wrapped[name]!
+    wrapped[name] = async (args) => {
+      if (!isUserAction()) throw new Error(`${name} only runs from a button click.`)
+      return run(args)
+    }
+  }
   return wrapped
 }
+
+const MUTATION_TOOLS = ['snooze_session', 'mark_handled'] as const
 
 const str = (description: string) => ({ type: 'string', description })
 // The adapter drops these values (cleanArgs), so the contract the model reads must say so.

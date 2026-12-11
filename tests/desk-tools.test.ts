@@ -1,4 +1,8 @@
+import { runFromClick } from '../src/desk/gesture'
 import { createDeskTools } from '../src/desk/tools'
+
+// Calls the mutation tools directly, as if a person had clicked the button.
+const clicked = { isUserAction: () => true }
 
 describe('desk tool adapter (what the Renderer calls)', () => {
   test('ignores arguments the tool does not declare, so a model-added key cannot blank a screen', async () => {
@@ -34,7 +38,7 @@ describe('desk tool adapter (what the Renderer calls)', () => {
   })
 
   test('snooze accepts numeric strings and caps absurd lengths instead of failing', async () => {
-    const tools = createDeskTools(new Date('2026-12-18T09:00:00.000Z'))
+    const tools = createDeskTools(new Date('2026-12-18T09:00:00.000Z'), clicked)
     const [a, b] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
     expect(await tools.snooze_session!({ id: a!.id, minutes: '45' })).toMatchObject({ snoozedUntil: '2026-12-18T09:45:00.000Z' })
     expect(await tools.snooze_session!({ id: b!.id, minutes: 999999999999 })).toMatchObject({ status: 'snoozed', snoozedUntil: '2026-12-25T09:00:00.000Z' })
@@ -47,12 +51,23 @@ describe('desk tool adapter (what the Renderer calls)', () => {
   })
 
   test('snoozes by minutes on the desk clock and the session leaves the waiting list', async () => {
-    const tools = createDeskTools(new Date('2026-12-18T09:00:00.000Z'))
+    const tools = createDeskTools(new Date('2026-12-18T09:00:00.000Z'), clicked)
     const [first] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
     const snoozed = (await tools.snooze_session!({ id: first!.id, minutes: 45 })) as { status: string; snoozedUntil: string }
     expect(snoozed).toMatchObject({ status: 'snoozed', snoozedUntil: '2026-12-18T09:45:00.000Z' })
     const waiting = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
     expect(waiting.map((session) => session.id)).not.toContain(first!.id)
     expect(waiting.length).toBeGreaterThan(0)
+  })
+
+  test('mutation tools refuse to run unless a click is in progress, so a model-written Query cannot change the desk', async () => {
+    const tools = createDeskTools()
+    const [first] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
+    await expect(tools.mark_handled!({ id: first!.id })).rejects.toThrow(/button/)
+    await expect(tools.snooze_session!({ id: first!.id })).rejects.toThrow(/button/)
+    expect(await tools.get_session!({ id: first!.id })).toMatchObject({ status: 'waiting' })
+    await runFromClick(async () => {
+      await expect(tools.mark_handled!({ id: first!.id })).resolves.toMatchObject({ status: 'handled' })
+    })
   })
 })

@@ -89,7 +89,7 @@ describe('preset screens rendered from recorded answers', () => {
   })
 
   test('the waiting count follows the query result, not a number typed into the program', async () => {
-    const tools = createDeskTools()
+    const tools = createDeskTools(undefined, { isUserAction: () => true })
     const [first] = (await tools.list_sessions!({ status: 'waiting' })) as { id: string }[]
     await tools.mark_handled!({ id: first!.id })
     const waiting = (await tools.list_sessions!({ status: 'waiting' })) as unknown[]
