@@ -1,6 +1,6 @@
 # Agent On-Call Desk
 
-Ask about your AI coding agents and get the screen that answers it. When you run several agents at once (Claude Code, Codex, pi), the questions are always the same: who is stuck waiting for me, where did this week's quota go, is anything about to hit a limit. A fixed dashboard buries the answer; a chat reply is a wall of text you cannot click. Here a model picks the right screen for each question with [OpenUI](https://www.openui.com/), and every number on it comes from your data.
+Ask about your AI coding agents and get the screen that answers it. When you run several agents at once (Claude Code, Codex, pi), the questions are always the same: who is stuck waiting for me, where did this week's quota go, is anything about to hit a limit. A fixed dashboard buries the answer; a chat reply is a wall of text you cannot click. Here a model picks the right screen for each question with [OpenUI](https://www.openui.com/), and wires it to tool calls that fetch the numbers from your data.
 
 Built for the [Burn The Chat](https://www.burnthechat.com/) OpenUI buildathon, Application track.
 
@@ -48,7 +48,7 @@ npm run server   # http://127.0.0.1:8790, proxied by Vite under /api
 npm run dev
 ```
 
-The server streams the completion back as server-sent events, caps each answer at 2,000 output tokens, and gives up after 30 seconds with an explicit error. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway; it answers in about a second.
+The server streams the completion back as server-sent events, caps each answer at 2,000 output tokens, and ends with an explicit error if the model has not finished 30 seconds after the request was accepted (or finishes without any text). It only accepts JSON requests up to 64 KB from pages on this machine (`Origin` must be localhost), so another website cannot spend your key through it. The demo recordings and screenshots were made with `deepseek-v4.1-flash` behind a local OpenAI-compatible gateway; it answers in about a second.
 
 To re-record the replay answers with your model: `OPENAI_BASE_URL=... OPENUI_MODEL=... npx tsx scripts/record-replays.mts`.
 
@@ -60,6 +60,13 @@ npm run typecheck
 ```
 
 The data store is checked with property-based tests (usage totals add up for any range and filter, snooze and mark handled are idempotent, list filters never miss or add a session).
+
+## Known limitations
+
+- The renderer does not enforce that numbers come from tools. The prompt, the tool specs and the examples steer the model to `Query` results, and the tests check the recorded answers, but a live model could still type a number into a `StatTile`.
+- The OpenUI runtime calls queries and mutations through the same tool map, so a model that wrote `Query("mark_handled", …)` would change a session on load. Not seen in testing; the data is synthetic and a reload resets it.
+- Model wording can disagree with the data around it (for example a tile saying "no window over 80%" next to a 92% window); the meters and numbers themselves come from the tools.
+- The SSE reader expects LF or CRLF line endings, which OpenAI-compatible servers use; bare CR is not supported.
 
 ## Provenance
 

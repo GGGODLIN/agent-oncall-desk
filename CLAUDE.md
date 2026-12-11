@@ -1,7 +1,6 @@
 # Burn The Chat entry — Agent On-Call Desk
 
 Entry for the OpenUI buildathon "Burn The Chat" (https://www.burnthechat.com/), Application track.
-Ledger: `hackathon-ops/data/events.json` id `openui-burn-the-chat-2026`.
 
 ## Contest rules that bind this repo (read 2026-12-11 from #panel-rules / #panel-prizes)
 
